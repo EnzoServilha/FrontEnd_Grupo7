@@ -55,3 +55,34 @@
   border-color: #cbd5e1;
   box-shadow: 0 0 0 3px rgba(226, 232, 240, 0.5);
 }
+
+
+/* Campo identificado como inválido */
+.textInput input.inputField[aria-invalid="true"] {
+  border-color: #b4232b;
+}
+
+.textInput input.inputField[aria-invalid="true"]:focus {
+  border-color: #b4232b;
+  box-shadow: 0 0 0 2px rgb(180 35 43 / 15%);
+}
+
+/* Explicação do erro abaixo do campo */
+.errorMessage {
+  display: block;
+  margin: 0;
+  color: #b4232b;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* Permite a mensagem em outra linha nos campos com label ao lado */
+.lado.withError {
+  flex-wrap: wrap;
+}
+
+.lado > .errorMessage {
+  flex-basis: 100%;
+}

@@ -230,6 +230,50 @@
   cursor: not-allowed;
 }
 
+/* Acomoda mensagens de erro sem sobrepor campos e botões */
+.card.validationCard {
+  height: auto;
+}
+
+.cepField {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.cepButton {
+  align-self: flex-start;
+  padding: 3px 0;
+  color: #0056cb;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.cepButton:disabled {
+  color: #64748b;
+  text-decoration: none;
+  cursor: default;
+}
+
+.cepButton:focus-visible {
+  outline: 2px solid #0056cb;
+  outline-offset: 3px;
+}
+
+.cepError {
+  margin: 0;
+  color: #b4232b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .helpAction {
   margin-left: auto;
   flex-shrink: 0;

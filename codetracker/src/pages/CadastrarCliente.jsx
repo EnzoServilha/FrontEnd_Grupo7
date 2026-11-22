@@ -6,6 +6,21 @@ import Input from "../components/Input";
 import Logo from "../components/Logo";
 import ProgressoCadastro from "../components/ProgressoCadastro";
 import styles from "./CadastrarCliente.module.css";
+import {
+  mascaraCep,
+  mascaraTelefone,
+  mascaraCpf,
+  mascaraCnpj,
+  somenteDigitos,
+} from "../utils/masks";
+import {
+  emailValido,
+  cepValido,
+  telefoneValido,
+  cpfValido,
+  cnpjValido,
+} from "../utils/validations";
+import { useCep } from "../hooks/useCep";
 import HelpButton from "../helpfeat/HelpButton";
 
 const formularioInicial = {
@@ -24,6 +39,82 @@ const formularioInicial = {
   numero: "",
   complemento: "",
 };
+// Campo, ID do input, etapa, limite e nome para as mensagens.
+const camposCliente = [
+  ["nome", "nome-cliente", 1, 100, "Nome"],
+  ["cnpj", "cnpj-cliente", 1, 18, "Documento"],
+  ["telefone", "telefone-cliente", 1, 20, "Telefone"],
+  ["email", "email-cliente", 1, 100, "E-mail"],
+  ["nomeContato", "contato-cliente", 1, 150, "Nome do contato"],
+  ["cep", "cep-cliente", 2, 10, "CEP"],
+  ["uf", "uf-cliente", 2, 2, "UF"],
+  ["cidade", "cidade-cliente", 2, 100, "Cidade"],
+  ["bairro", "bairro-cliente", 2, 100, "Bairro"],
+  ["logradouro", "logradouro-cliente", 2, 150, "Logradouro"],
+  ["numero", "numero-cliente", 2, 20, "Número"],
+  ["complemento", "complemento-cliente", 2, 100, "Complemento"],
+];
+
+const ufsValidas = new Set(
+  "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO"
+    .split(" "),
+);
+
+function validarCliente(dados) {
+  const erros = {};
+
+  for (const [campo, , , limite, nome] of camposCliente) {
+    const valor = String(dados[campo] ?? "").trim();
+
+    if (valor.length > limite) {
+      erros[campo] = `${nome} deve ter até ${limite} caracteres.`;
+    }
+  }
+
+  if (!dados.nome.trim()) {
+    erros.nome = "Informe o nome do cliente.";
+  }
+
+  if (dados.cnpj.trim() && !erros.cnpj) {
+    const documentoValido =
+      dados.tipo === "pessoa"
+        ? cpfValido(dados.cnpj)
+        : cnpjValido(dados.cnpj);
+
+    if (!documentoValido) {
+      erros.cnpj =
+        dados.tipo === "pessoa"
+          ? "Informe um CPF válido."
+          : "Informe um CNPJ válido.";
+    }
+  }
+
+  if (
+    dados.telefone.trim() &&
+    !erros.telefone &&
+    !telefoneValido(dados.telefone)
+  ) {
+    erros.telefone = "Informe um telefone com DDD e 10 ou 11 números.";
+  }
+
+  if (dados.email.trim() && !erros.email && !emailValido(dados.email)) {
+    erros.email = "Informe um e-mail válido, como nome@exemplo.com, ou deixe o campo vazio.";
+  }
+
+  if (dados.cep.trim() && !erros.cep && !cepValido(dados.cep)) {
+    erros.cep = "Informe um CEP com 8 números.";
+  }
+
+  if (
+    dados.uf.trim() &&
+    !erros.uf &&
+    !ufsValidas.has(dados.uf.trim().toUpperCase())
+  ) {
+    erros.uf = "Informe uma UF válida, como SP.";
+  }
+
+  return erros;
+}
 
 function CadastrarCliente() {
   const navigate = useNavigate();
@@ -33,6 +124,23 @@ function CadastrarCliente() {
   const [etapa, setEtapa] = useState(1);
   const [formulario, setFormulario] = useState(formularioInicial);
   const [clienteAtual, setClienteAtual] = useState(null);
+  const [erros, setErros] = useState({});
+  const [focoErro, setFocoErro] = useState(null);
+  const [salvando, setSalvando] = useState(false);
+
+  const {
+    buscarCep,
+    cancelarConsulta,
+    consultando,
+    erroConsulta,
+  } = useCep();
+
+  useEffect(() => {
+    if (!focoErro) return;
+
+    const campo = document.getElementById(focoErro.id);
+    campo?.focus();
+  }, [focoErro, etapa]);
 
   useEffect(() => {
     const carregarClienteParaEdicao = async () => {
@@ -47,10 +155,17 @@ function CadastrarCliente() {
 
         const dadosCliente = clienteEncontrado || resposta.data || {};
 
+        const documento = String(dadosCliente.cpfCnpj ?? "")
+          .replace(/[.\/\s-]/g, "");
+
+        const tipoCliente = /^\d{11}$/.test(documento)
+          ? "pessoa"
+          : "empresa";
+
         setClienteAtual(dadosCliente);
         setFormulario({
           ...formularioInicial,
-          tipo: "empresa",
+          tipo: tipoCliente,
           nome: dadosCliente.nomeEmpresa || "",
           cnpj: dadosCliente.cpfCnpj || "",
           telefone: dadosCliente.telefone || "",
@@ -69,7 +184,7 @@ function CadastrarCliente() {
         console.error("Erro ao carregar cliente para edição:", error);
         alert(
           error?.response?.data?.message ||
-            "Não foi possível carregar os dados do cliente para edição.",
+          "Não foi possível carregar os dados do cliente para edição.",
         );
         voltarParaClientes();
       }
@@ -79,10 +194,51 @@ function CadastrarCliente() {
   }, [clienteId, modoEdicao]);
 
   const atualizarCampo = (campo) => (event) => {
-    setFormulario((dadosAtuais) => ({
-      ...dadosAtuais,
-      [campo]: event.target.value,
-    }));
+    let valor = event.target.value;
+    if (campo === "cep") {
+      cancelarConsulta();
+    }
+
+    if (campo === "telefone") {
+      valor = mascaraTelefone(valor);
+    } else if (campo === "cep") {
+      valor = mascaraCep(valor);
+    } else if (campo === "cnpj") {
+      valor =
+        formulario.tipo === "pessoa"
+          ? mascaraCpf(valor)
+          : mascaraCnpj(valor);
+    } else if (campo === "uf") {
+      valor = valor.toUpperCase();
+    }
+
+    const proximoFormulario = {
+      ...formulario,
+      [campo]: valor,
+    };
+
+    setFormulario(proximoFormulario);
+
+    setErros((atuais) => {
+      const novos = { ...atuais };
+      const verificacao = validarCliente(proximoFormulario);
+
+      const camposParaRever =
+        campo === "tipo" ? ["cnpj"] : [campo];
+
+      for (const nomeCampo of camposParaRever) {
+        // Só acompanha campos que já estavam com erro.
+        if (!atuais[nomeCampo]) continue;
+
+        if (verificacao[nomeCampo]) {
+          novos[nomeCampo] = verificacao[nomeCampo];
+        } else {
+          delete novos[nomeCampo];
+        }
+      }
+
+      return novos;
+    });
   };
 
   const voltarParaClientes = (novoCliente) => {
@@ -94,18 +250,78 @@ function CadastrarCliente() {
     });
   };
 
+  const preencherEnderecoPeloCep = async () => {
+    const cepConsultado = formulario.cep;
+    const endereco = await buscarCep(cepConsultado);
+
+    if (!endereco) return;
+
+    setFormulario((atual) => {
+      if (atual.cep !== cepConsultado) return atual;
+
+      return {
+        ...atual,
+        ...endereco,
+      };
+    });
+
+    // Reavalia apenas erros que já estavam aparecendo.
+    const verificacao = validarCliente({
+      ...formulario,
+      ...endereco,
+    });
+
+    setErros((atuais) => {
+      const novos = { ...atuais };
+
+      for (const campo of Object.keys(endereco)) {
+        if (!atuais[campo]) continue;
+
+        if (verificacao[campo]) {
+          novos[campo] = verificacao[campo];
+        } else {
+          delete novos[campo];
+        }
+      }
+
+      return novos;
+    });
+  };
+
   const cadastrarCliente = async (event) => {
     event.preventDefault();
 
+    if (salvando) return;
+
+    const encontrados = validarCliente(formulario);
+    setErros(encontrados);
+
+    if (Object.keys(encontrados).length > 0) {
+      const primeiro = camposCliente.find(
+        ([campo]) => encontrados[campo],
+      );
+
+      if (primeiro) {
+        const [, id, etapaDoErro] = primeiro;
+
+        setEtapa(etapaDoErro);
+        setFocoErro({ id });
+      }
+
+      return;
+    }
+
+    setSalvando(true);
+    
     try {
       const dadosEndereco = {
-        cep: formulario.cep?.trim(),
-        uf: formulario.uf?.trim(),
-        cidade: formulario.cidade?.trim(),
-        bairro: formulario.bairro?.trim(),
-        logradouro: formulario.logradouro?.trim(),
-        numero: formulario.numero?.trim(),
-        complemento: formulario.complemento?.trim(),
+        cep: somenteDigitos(formulario.cep) || null,
+        uf: formulario.uf.trim().toUpperCase() || null,
+        cidade: formulario.cidade.trim() || null,
+        bairro: formulario.bairro.trim() || null,
+        logradouro: formulario.logradouro.trim() || null,
+        numero: formulario.numero.trim() || null,
+        complemento: formulario.complemento.trim() || null,
       };
 
       const temDadosEndereco = Object.values(dadosEndereco).some(
@@ -126,12 +342,15 @@ function CadastrarCliente() {
       }
 
       const payloadCliente = {
-        nomeEmpresa: formulario.nome || "Cliente sem nome",
-        nomeContato: formulario.nomeContato || null,
-        cpfCnpj: formulario.cnpj || null,
-        telefone: formulario.telefone || null,
-        email: formulario.email || null,
-        observacoes: formulario.observacoes || null,
+        nomeEmpresa: formulario.nome.trim(),
+        nomeContato: formulario.nomeContato.trim() || null,
+        cpfCnpj:
+          formulario.cnpj
+            .toUpperCase()
+            .replace(/[.\/\s-]/g, "") || null,
+        telefone: somenteDigitos(formulario.telefone) || null,
+        email: formulario.email.trim() || null,
+        observacoes: formulario.observacoes.trim() || null,
         enderecoId,
       };
 
@@ -156,8 +375,10 @@ function CadastrarCliente() {
       console.error("Erro ao salvar cliente:", error);
       alert(
         error?.response?.data?.message ||
-          `Não foi possível ${modoEdicao ? "atualizar" : "cadastrar"} o cliente. Verifique os dados e tente novamente.`,
+        `Não foi possível ${modoEdicao ? "atualizar" : "cadastrar"} o cliente. Verifique os dados e tente novamente.`,
       );
+    } finally {
+      setSalvando(false);
     }
   };
 
@@ -193,11 +414,13 @@ function CadastrarCliente() {
           />
         </div>
 
-        <form className={styles.form} onSubmit={cadastrarCliente}>
+        <form
+          className={styles.form}
+          onSubmit={cadastrarCliente}
+          noValidate
+        >
           <section
-            className={`${styles.card} ${
-              etapa === 2 ? styles.addressCard : ""
-            }`}
+            className={`${styles.card} ${styles.validationCard} ${etapa === 2 ? styles.addressCard : ""}`}
             aria-labelledby={etapa === 1 ? "titulo-informacoes" : "titulo-endereco"}
           >
             {etapa === 1 ? (
@@ -232,35 +455,48 @@ function CadastrarCliente() {
 
                     <Input
                       id="nome-cliente"
-                      label="Nome:"
+                      label="Nome (obrigatório):"
                       value={formulario.nome}
                       onChange={atualizarCampo("nome")}
                       placeholder="Digite o nome do cliente"
+                      maxLength={100}
+                      required
+                      erro={erros.nome}
                     />
                     <Input
                       id="cnpj-cliente"
-                      label="Cnpj:"
+                      label={formulario.tipo === "pessoa" ? "CPF:" : "CNPJ:"}
                       value={formulario.cnpj}
                       onChange={atualizarCampo("cnpj")}
-                      placeholder="Digite o Cnpj do cliente"
+                      placeholder={
+                        formulario.tipo === "pessoa"
+                          ? "000.000.000-00"
+                          : "00.000.000/0000-00"
+                      }
+                      inputMode={formulario.tipo === "pessoa" ? "numeric" : "text"}
+                      erro={erros.cnpj}
                     />
                     <Input
                       id="telefone-cliente"
                       label="Telefone:"
+                      type="tel"
                       value={formulario.telefone}
                       onChange={atualizarCampo("telefone")}
                       placeholder="Digite o telefone do cliente"
+                      erro={erros.telefone}
                     />
                   </div>
 
                   <div className={`${styles.column} ${styles.rightColumn}`}>
                     <Input
                       id="email-cliente"
-                      label="Email:"
+                      label="E-mail:"
                       type="email"
                       value={formulario.email}
                       onChange={atualizarCampo("email")}
-                      placeholder="Digite o email do cliente"
+                      placeholder="Digite o e-mail do cliente"
+                      maxLength={100}
+                      erro={erros.email}
                     />
 
                     <label className={styles.textareaField} htmlFor="observacoes-cliente">
@@ -299,13 +535,37 @@ function CadastrarCliente() {
 
                 <div className={styles.addressGrid}>
                   <div className={styles.column}>
-                    <Input
-                      id="cep-cliente"
-                      label="CEP:"
-                      value={formulario.cep}
-                      onChange={atualizarCampo("cep")}
-                      placeholder="Digite o CEP do cliente"
-                    />
+                    <div className={styles.cepField}>
+                      <Input
+                        id="cep-cliente"
+                        label="CEP:"
+                        value={formulario.cep}
+                        onChange={atualizarCampo("cep")}
+                        placeholder="Digite o CEP do cliente"
+                        erro={erros.cep}
+                        inputMode="numeric"
+                        autoComplete="postal-code"
+                        maxLength={9}
+                      />
+
+                      <button
+                        type="button"
+                        className={styles.cepButton}
+                        onClick={preencherEnderecoPeloCep}
+                        disabled={consultando || !cepValido(formulario.cep)}
+                        aria-describedby={erroConsulta ? "consulta-cep-erro" : undefined}
+                      >
+                        {consultando ? "Consultando..." : "Preencher automaticamente"}
+                      </button>
+
+                      <div aria-live="polite">
+                        {erroConsulta && (
+                          <p id="consulta-cep-erro" className={styles.cepError}>
+                            {erroConsulta}
+                          </p>
+                        )}
+                      </div>
+                    </div>
                     <Input
                       id="uf-cliente"
                       label="UF:"
@@ -375,8 +635,12 @@ function CadastrarCliente() {
             >
               Cancelar
             </Button>
-            <Button type="submit">
-              {modoEdicao ? "Salvar Alterações" : "Cadastrar"}
+            <Button type="submit" disabled={salvando}>
+              {salvando
+                ? "Salvando..."
+                : modoEdicao
+                  ? "Salvar Alterações"
+                  : "Cadastrar"}
             </Button>
           </footer>
         </form>
