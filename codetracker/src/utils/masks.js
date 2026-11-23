@@ -15,6 +15,7 @@ export function mascaraCep(valor) {
 // Exemplos:
 // 1133334444  → (11) 3333-4444
 // 11999998888 → (11) 99999-8888
+// quero que se o numero for "grande o suficiente", que ele adicione o '+' e adapte os parenteses conforme a demanda é dificil? é muito varivavel os telefones internacionais? se for a gente nem mexe agora e eu valido com meus colegas antes
 export function mascaraTelefone(valor) {
   const numeros = somenteDigitos(valor).slice(0, 11);
 

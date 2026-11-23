@@ -21,6 +21,7 @@ import {
   cnpjValido,
 } from "../utils/validations";
 import { useCep } from "../hooks/useCep";
+import ConfirmarEndereco from "../components/ConfirmarEndereco";
 import HelpButton from "../helpfeat/HelpButton";
 
 const formularioInicial = {
@@ -59,6 +60,40 @@ const ufsValidas = new Set(
   "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO"
     .split(" "),
 );
+
+const camposConferenciaEndereco = [
+  ["logradouro", "Logradouro"],
+  ["bairro", "Bairro"],
+  ["cidade", "Cidade"],
+  ["uf", "UF"],
+];
+
+function normalizarEndereco(valor) {
+  return String(valor ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+function compararEndereco(informado, encontrado) {
+  return camposConferenciaEndereco
+    // Alguns CEPs não possuem logradouro ou bairro.
+    // Comparamos somente os campos disponíveis na consulta.
+    .filter(([campo]) => String(encontrado[campo] ?? "").trim())
+    .filter(
+      ([campo]) =>
+        normalizarEndereco(informado[campo]) !==
+        normalizarEndereco(encontrado[campo]),
+    )
+    .map(([campo, label]) => ({
+      campo,
+      label,
+      informado: informado[campo],
+      encontrado: encontrado[campo],
+    }));
+}
 
 function validarCliente(dados) {
   const erros = {};
@@ -110,7 +145,7 @@ function validarCliente(dados) {
     !erros.uf &&
     !ufsValidas.has(dados.uf.trim().toUpperCase())
   ) {
-    erros.uf = "Informe uma UF válida, como SP.";
+    erros.uf = "Informe uma UF válida.";
   }
 
   return erros;
@@ -127,6 +162,7 @@ function CadastrarCliente() {
   const [erros, setErros] = useState({});
   const [focoErro, setFocoErro] = useState(null);
   const [salvando, setSalvando] = useState(false);
+  const [confirmacaoEndereco, setConfirmacaoEndereco] = useState(null);
 
   const {
     buscarCep,
@@ -288,10 +324,79 @@ function CadastrarCliente() {
     });
   };
 
+  const salvarCliente = async (dados) => {
+    setSalvando(true);
+
+    try {
+      const dadosEndereco = {
+        cep: somenteDigitos(dados.cep) || null,
+        uf: dados.uf.trim().toUpperCase() || null,
+        cidade: dados.cidade.trim() || null,
+        bairro: dados.bairro.trim() || null,
+        logradouro: dados.logradouro.trim() || null,
+        numero: dados.numero.trim() || null,
+        complemento: dados.complemento.trim() || null,
+      };
+
+      const temDadosEndereco = Object.values(dadosEndereco).some(Boolean);
+
+      let enderecoId =
+        modoEdicao && clienteAtual?.endereco?.id
+          ? clienteAtual.endereco.id
+          : null;
+
+      if (temDadosEndereco) {
+        if (modoEdicao && clienteAtual?.endereco?.id) {
+          await api.put(
+            `/enderecos/${clienteAtual.endereco.id}`,
+            dadosEndereco,
+          );
+        } else {
+          const respostaEndereco = await api.post(
+            "/enderecos",
+            dadosEndereco,
+          );
+
+          enderecoId = respostaEndereco.data?.id ?? null;
+        }
+      }
+
+      const payloadCliente = {
+        nomeEmpresa: dados.nome.trim(),
+        nomeContato: dados.nomeContato.trim() || null,
+        cpfCnpj:
+          dados.cnpj.toUpperCase().replace(/[.\/\s-]/g, "") || null,
+        telefone: somenteDigitos(dados.telefone) || null,
+        email: dados.email.trim() || null,
+        observacoes: dados.observacoes.trim() || null,
+        enderecoId,
+      };
+
+      if (modoEdicao) {
+        await api.put(`/clientes/${clienteId}`, payloadCliente);
+      } else {
+        await api.post("/clientes", payloadCliente);
+      }
+
+      // A listagem buscará os registros gravados no backend.
+      voltarParaClientes();
+    } catch (error) {
+      console.error("Erro ao salvar cliente:", error);
+
+      alert(
+        error?.response?.data?.message ||
+        `Não foi possível ${modoEdicao ? "atualizar" : "cadastrar"
+        } o cliente. Verifique os dados e tente novamente.`,
+      );
+    } finally {
+      setSalvando(false);
+    }
+  };
+
   const cadastrarCliente = async (event) => {
     event.preventDefault();
 
-    if (salvando) return;
+    if (salvando || consultando || confirmacaoEndereco) return;
 
     const encontrados = validarCliente(formulario);
     setErros(encontrados);
@@ -311,75 +416,56 @@ function CadastrarCliente() {
       return;
     }
 
-    setSalvando(true);
-    
-    try {
-      const dadosEndereco = {
-        cep: somenteDigitos(formulario.cep) || null,
-        uf: formulario.uf.trim().toUpperCase() || null,
-        cidade: formulario.cidade.trim() || null,
-        bairro: formulario.bairro.trim() || null,
-        logradouro: formulario.logradouro.trim() || null,
-        numero: formulario.numero.trim() || null,
-        complemento: formulario.complemento.trim() || null,
-      };
+    // Guarda os dados que serão conferidos e, depois, salvos.
+    const dados = { ...formulario };
 
-      const temDadosEndereco = Object.values(dadosEndereco).some(
-        (valor) => Boolean(valor),
-      );
+    if (dados.cep.trim()) {
+      setSalvando(true);
 
-      let enderecoId = modoEdicao && clienteAtual?.endereco?.id
-        ? clienteAtual.endereco.id
-        : null;
+      const enderecoEncontrado = await buscarCep(dados.cep);
 
-      if (temDadosEndereco) {
-        if (modoEdicao && clienteAtual?.endereco?.id) {
-          await api.put(`/enderecos/${clienteAtual.endereco.id}`, dadosEndereco);
-        } else {
-          const responseEndereco = await api.post("/enderecos", dadosEndereco);
-          enderecoId = responseEndereco.data?.id ?? null;
-        }
+      if (!enderecoEncontrado) {
+        setConfirmacaoEndereco({
+          dados,
+          diferencas: [],
+          aviso:
+            "Não foi possível conferir o endereço pelo CEP informado. Deseja continuar e salvar os dados como foram preenchidos?",
+        });
+
+        setSalvando(false);
+        return;
       }
 
-      const payloadCliente = {
-        nomeEmpresa: formulario.nome.trim(),
-        nomeContato: formulario.nomeContato.trim() || null,
-        cpfCnpj:
-          formulario.cnpj
-            .toUpperCase()
-            .replace(/[.\/\s-]/g, "") || null,
-        telefone: somenteDigitos(formulario.telefone) || null,
-        email: formulario.email.trim() || null,
-        observacoes: formulario.observacoes.trim() || null,
-        enderecoId,
-      };
+      const diferencas = compararEndereco(dados, enderecoEncontrado);
 
-      if (modoEdicao) {
-        await api.put(`/clientes/${clienteId}`, payloadCliente);
-      } else {
-        await api.post("/clientes", payloadCliente);
+      if (diferencas.length > 0) {
+        setConfirmacaoEndereco({
+          dados,
+          diferencas,
+          aviso: "",
+        });
+
+        setSalvando(false);
+        return;
       }
-
-      voltarParaClientes({
-        id: Date.now(),
-        empresa: formulario.nome || "Novo Cliente",
-        contato: formulario.nomeContato || "Não informado",
-        localizacao:
-          formulario.uf || formulario.cidade
-            ? `${formulario.uf || "--"} - ${formulario.cidade || "Não informada"}`
-            : "Não informada",
-        telefone: formulario.telefone || "Não informado",
-        email: formulario.email || "Não informado",
-      });
-    } catch (error) {
-      console.error("Erro ao salvar cliente:", error);
-      alert(
-        error?.response?.data?.message ||
-        `Não foi possível ${modoEdicao ? "atualizar" : "cadastrar"} o cliente. Verifique os dados e tente novamente.`,
-      );
-    } finally {
-      setSalvando(false);
     }
+
+    await salvarCliente(dados);
+  };
+
+  const revisarEndereco = () => {
+    setConfirmacaoEndereco(null);
+    setEtapa(2);
+    setFocoErro({ id: "cep-cliente" });
+  };
+
+  const continuarSalvamento = () => {
+    if (!confirmacaoEndereco || salvando) return;
+
+    const dados = confirmacaoEndereco.dados;
+
+    setConfirmacaoEndereco(null);
+    salvarCliente(dados);
   };
 
   const passos = [
@@ -411,6 +497,9 @@ function CadastrarCliente() {
           <ProgressoCadastro
             passos={passos}
             lineColor={etapa === 2 ? "#60a5fa" : "#e2e8f0"}
+            etapaAtual={etapa}
+            onEtapaChange={setEtapa}
+            desabilitado={salvando}
           />
         </div>
 
@@ -419,231 +508,249 @@ function CadastrarCliente() {
           onSubmit={cadastrarCliente}
           noValidate
         >
-          <section
-            className={`${styles.card} ${styles.validationCard} ${etapa === 2 ? styles.addressCard : ""}`}
-            aria-labelledby={etapa === 1 ? "titulo-informacoes" : "titulo-endereco"}
+          <fieldset
+            className={styles.formFields}
+            disabled={salvando}
           >
-            {etapa === 1 ? (
-              <>
-                <h2 id="titulo-informacoes">Informações Gerais</h2>
-
-                <div className={styles.generalGrid}>
-                  <div className={styles.column}>
-                    <fieldset className={styles.customerType}>
-                      <legend>Tipo de cliente</legend>
-                      <label>
-                        <input
-                          type="radio"
-                          name="tipo-cliente"
-                          value="empresa"
-                          checked={formulario.tipo === "empresa"}
-                          onChange={atualizarCampo("tipo")}
-                        />
-                        Empresa
-                      </label>
-                      <label>
-                        <input
-                          type="radio"
-                          name="tipo-cliente"
-                          value="pessoa"
-                          checked={formulario.tipo === "pessoa"}
-                          onChange={atualizarCampo("tipo")}
-                        />
-                        Pessoa
-                      </label>
-                    </fieldset>
-
-                    <Input
-                      id="nome-cliente"
-                      label="Nome (obrigatório):"
-                      value={formulario.nome}
-                      onChange={atualizarCampo("nome")}
-                      placeholder="Digite o nome do cliente"
-                      maxLength={100}
-                      required
-                      erro={erros.nome}
-                    />
-                    <Input
-                      id="cnpj-cliente"
-                      label={formulario.tipo === "pessoa" ? "CPF:" : "CNPJ:"}
-                      value={formulario.cnpj}
-                      onChange={atualizarCampo("cnpj")}
-                      placeholder={
-                        formulario.tipo === "pessoa"
-                          ? "000.000.000-00"
-                          : "00.000.000/0000-00"
-                      }
-                      inputMode={formulario.tipo === "pessoa" ? "numeric" : "text"}
-                      erro={erros.cnpj}
-                    />
-                    <Input
-                      id="telefone-cliente"
-                      label="Telefone:"
-                      type="tel"
-                      value={formulario.telefone}
-                      onChange={atualizarCampo("telefone")}
-                      placeholder="Digite o telefone do cliente"
-                      erro={erros.telefone}
-                    />
-                  </div>
-
-                  <div className={`${styles.column} ${styles.rightColumn}`}>
-                    <Input
-                      id="email-cliente"
-                      label="E-mail:"
-                      type="email"
-                      value={formulario.email}
-                      onChange={atualizarCampo("email")}
-                      placeholder="Digite o e-mail do cliente"
-                      maxLength={100}
-                      erro={erros.email}
-                    />
-
-                    <label className={styles.textareaField} htmlFor="observacoes-cliente">
-                      <span>Observações:</span>
-                      <textarea
-                        id="observacoes-cliente"
-                        value={formulario.observacoes}
-                        onChange={atualizarCampo("observacoes")}
-                        placeholder="Digite observações sobre o cliente"
-                      />
-                    </label>
-
-                    <Input
-                      id="contato-cliente"
-                      label="Nome do Contato:"
-                      value={formulario.nomeContato}
-                      onChange={atualizarCampo("nomeContato")}
-                      placeholder="Digite o nome do contato do cliente"
-                    />
-                  </div>
-                </div>
-
-                <div className={styles.cardActionsRight}>
-                  <Button
-                    type="button"
-                    estilo="editar"
-                    onClick={() => setEtapa(2)}
-                  >
-                    Próximo
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                <h2 id="titulo-endereco">Endereço</h2>
-
-                <div className={styles.addressGrid}>
-                  <div className={styles.column}>
-                    <div className={styles.cepField}>
-                      <Input
-                        id="cep-cliente"
-                        label="CEP:"
-                        value={formulario.cep}
-                        onChange={atualizarCampo("cep")}
-                        placeholder="Digite o CEP do cliente"
-                        erro={erros.cep}
-                        inputMode="numeric"
-                        autoComplete="postal-code"
-                        maxLength={9}
-                      />
-
-                      <button
-                        type="button"
-                        className={styles.cepButton}
-                        onClick={preencherEnderecoPeloCep}
-                        disabled={consultando || !cepValido(formulario.cep)}
-                        aria-describedby={erroConsulta ? "consulta-cep-erro" : undefined}
-                      >
-                        {consultando ? "Consultando..." : "Preencher automaticamente"}
-                      </button>
-
-                      <div aria-live="polite">
-                        {erroConsulta && (
-                          <p id="consulta-cep-erro" className={styles.cepError}>
-                            {erroConsulta}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                    <Input
-                      id="uf-cliente"
-                      label="UF:"
-                      value={formulario.uf}
-                      onChange={atualizarCampo("uf")}
-                      placeholder="Digite a UF do cliente"
-                    />
-                    <Input
-                      id="cidade-cliente"
-                      label="Cidade:"
-                      value={formulario.cidade}
-                      onChange={atualizarCampo("cidade")}
-                      placeholder="Digite a cidade do cliente"
-                    />
-                    <Input
-                      id="bairro-cliente"
-                      label="Bairro:"
-                      value={formulario.bairro}
-                      onChange={atualizarCampo("bairro")}
-                      placeholder="Digite o bairro do cliente"
-                    />
-                  </div>
-
-                  <div className={`${styles.column} ${styles.addressRightColumn}`}>
-                    <Input
-                      id="logradouro-cliente"
-                      label="Logradouro:"
-                      value={formulario.logradouro}
-                      onChange={atualizarCampo("logradouro")}
-                      placeholder="Digite o logradouro do cliente"
-                    />
-                    <Input
-                      id="numero-cliente"
-                      label="Número:"
-                      value={formulario.numero}
-                      onChange={atualizarCampo("numero")}
-                      placeholder="Digite o número do cliente"
-                    />
-                    <Input
-                      id="complemento-cliente"
-                      label="Complemento:"
-                      value={formulario.complemento}
-                      onChange={atualizarCampo("complemento")}
-                      placeholder="Digite o complemento do cliente"
-                    />
-                  </div>
-                </div>
-
-                <div className={styles.cardActionsLeft}>
-                  <Button
-                    type="button"
-                    estilo="editar"
-                    onClick={() => setEtapa(1)}
-                  >
-                    Anterior
-                  </Button>
-                </div>
-              </>
-            )}
-          </section>
-
-          <footer className={styles.footerActions}>
-            <Button
-              type="button"
-              estilo="editar"
-              onClick={() => voltarParaClientes()}
+            <section
+              className={`${styles.card} ${styles.validationCard} ${etapa === 2 ? styles.addressCard : ""}`}
+              aria-labelledby={etapa === 1 ? "titulo-informacoes" : "titulo-endereco"}
             >
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={salvando}>
-              {salvando
-                ? "Salvando..."
-                : modoEdicao
-                  ? "Salvar Alterações"
-                  : "Cadastrar"}
-            </Button>
-          </footer>
+              {etapa === 1 ? (
+                <>
+                  <h2 id="titulo-informacoes">Informações Gerais</h2>
+
+                  <div className={styles.generalGrid}>
+                    <div className={styles.column}>
+                      <fieldset className={styles.customerType}>
+                        <legend>Tipo de cliente</legend>
+                        <label>
+                          <input
+                            type="radio"
+                            name="tipo-cliente"
+                            value="empresa"
+                            checked={formulario.tipo === "empresa"}
+                            onChange={atualizarCampo("tipo")}
+                          />
+                          Empresa
+                        </label>
+                        <label>
+                          <input
+                            type="radio"
+                            name="tipo-cliente"
+                            value="pessoa"
+                            checked={formulario.tipo === "pessoa"}
+                            onChange={atualizarCampo("tipo")}
+                          />
+                          Pessoa
+                        </label>
+                      </fieldset>
+
+                      <Input
+                        id="nome-cliente"
+                        label="Nome (obrigatório):"
+                        value={formulario.nome}
+                        onChange={atualizarCampo("nome")}
+                        placeholder="Digite o nome do cliente"
+                        maxLength={100}
+                        required
+                        erro={erros.nome}
+                      />
+                      <Input
+                        id="cnpj-cliente"
+                        label={formulario.tipo === "pessoa" ? "CPF:" : "CNPJ:"}
+                        value={formulario.cnpj}
+                        onChange={atualizarCampo("cnpj")}
+                        placeholder={
+                          formulario.tipo === "pessoa"
+                            ? "000.000.000-00"
+                            : "00.000.000/0000-00"
+                        }
+                        inputMode={formulario.tipo === "pessoa" ? "numeric" : "text"}
+                        erro={erros.cnpj}
+                      />
+                      <Input
+                        id="telefone-cliente"
+                        label="Telefone:"
+                        type="tel"
+                        value={formulario.telefone}
+                        onChange={atualizarCampo("telefone")}
+                        placeholder="Digite o telefone do cliente"
+                        erro={erros.telefone}
+                      />
+                    </div>
+
+                    <div className={`${styles.column} ${styles.rightColumn}`}>
+                      <Input
+                        id="email-cliente"
+                        label="E-mail:"
+                        type="email"
+                        value={formulario.email}
+                        onChange={atualizarCampo("email")}
+                        placeholder="Digite o e-mail do cliente"
+                        maxLength={100}
+                        erro={erros.email}
+                      />
+
+                      <label className={styles.textareaField} htmlFor="observacoes-cliente">
+                        <span>Observações:</span>
+                        <textarea
+                          id="observacoes-cliente"
+                          value={formulario.observacoes}
+                          onChange={atualizarCampo("observacoes")}
+                          placeholder="Digite observações sobre o cliente"
+                        />
+                      </label>
+
+                      <Input
+                        id="contato-cliente"
+                        label="Nome do Contato:"
+                        value={formulario.nomeContato}
+                        onChange={atualizarCampo("nomeContato")}
+                        placeholder="Digite o nome do contato do cliente"
+                      />
+                    </div>
+                  </div>
+
+                  <div className={styles.cardActionsRight}>
+                    <Button
+                      type="button"
+                      estilo="editar"
+                      onClick={() => setEtapa(2)}
+                    >
+                      Próximo
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h2 id="titulo-endereco">Endereço</h2>
+
+                  <div className={styles.addressGrid}>
+                    <div className={styles.column}>
+                      <div className={styles.cepField}>
+                        <Input
+                          id="cep-cliente"
+                          label="CEP:"
+                          value={formulario.cep}
+                          onChange={atualizarCampo("cep")}
+                          placeholder="00000-000"
+                          erro={erros.cep}
+                          inputMode="numeric"
+                          autoComplete="postal-code"
+                          maxLength={9}
+                        />
+
+                        <button
+                          type="button"
+                          className={styles.cepButton}
+                          onClick={preencherEnderecoPeloCep}
+                          disabled={consultando || !cepValido(formulario.cep)}
+                          aria-describedby={erroConsulta ? "consulta-cep-erro" : undefined}
+                        >
+                          {consultando ? "Consultando..." : "Preencher dados automaticamente"}
+                        </button>
+
+                        <div aria-live="polite">
+                          {erroConsulta && (
+                            <p id="consulta-cep-erro" className={styles.cepError}>
+                              {erroConsulta}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <Input
+                        id="uf-cliente"
+                        label="UF:"
+                        value={formulario.uf}
+                        onChange={atualizarCampo("uf")}
+                        placeholder="Digite a UF do cliente"
+                        erro={erros.uf}
+                      />
+                      <Input
+                        id="cidade-cliente"
+                        label="Cidade:"
+                        value={formulario.cidade}
+                        onChange={atualizarCampo("cidade")}
+                        placeholder="Digite a cidade do cliente"
+                      />
+                      <Input
+                        id="bairro-cliente"
+                        label="Bairro:"
+                        value={formulario.bairro}
+                        onChange={atualizarCampo("bairro")}
+                        placeholder="Digite o bairro do cliente"
+                      />
+                    </div>
+
+                    <div className={`${styles.column} ${styles.addressRightColumn}`}>
+                      <Input
+                        id="logradouro-cliente"
+                        label="Logradouro:"
+                        value={formulario.logradouro}
+                        onChange={atualizarCampo("logradouro")}
+                        placeholder="Digite o logradouro do cliente"
+                      />
+                      <Input
+                        id="numero-cliente"
+                        label="Número:"
+                        value={formulario.numero}
+                        onChange={atualizarCampo("numero")}
+                        placeholder="Digite o número do cliente"
+                      />
+                      <Input
+                        id="complemento-cliente"
+                        label="Complemento:"
+                        value={formulario.complemento}
+                        onChange={atualizarCampo("complemento")}
+                        placeholder="Digite o complemento do cliente"
+                      />
+                    </div>
+                  </div>
+
+                  <div className={styles.cardActionsLeft}>
+                    <Button
+                      type="button"
+                      estilo="editar"
+                      onClick={() => setEtapa(1)}
+                    >
+                      Anterior
+                    </Button>
+                  </div>
+                </>
+              )}
+            </section>
+
+            <footer className={styles.footerActions}>
+              <Button
+                type="button"
+                estilo="editar"
+                onClick={() => voltarParaClientes()}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                disabled={salvando || consultando}
+              >
+                {salvando
+                  ? consultando
+                    ? "Conferindo endereço..."
+                    : "Salvando..."
+                  : modoEdicao
+                    ? "Salvar Alterações"
+                    : "Cadastrar"}
+              </Button>
+            </footer>
+          </fieldset>
         </form>
+        <ConfirmarEndereco
+          aberto={Boolean(confirmacaoEndereco)}
+          diferencas={confirmacaoEndereco?.diferencas ?? []}
+          aviso={confirmacaoEndereco?.aviso ?? ""}
+          onRevisar={revisarEndereco}
+          onContinuar={continuarSalvamento}
+        />
       </main>
     </div>
   );

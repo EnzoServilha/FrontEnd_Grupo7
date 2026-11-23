@@ -53,3 +53,22 @@
   text-align: center;
   white-space: nowrap;
 }
+
+.stepButton {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.stepButton:focus-visible {
+  outline: 2px solid #0056cb;
+  outline-offset: 5px;
+  border-radius: 4px;
+}
+
+.stepButton:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
