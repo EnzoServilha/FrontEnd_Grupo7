@@ -1,5 +1,11 @@
 # React + Vite
 
+## Testes do filtro da dashboard
+
+- Cálculo e validação do intervalo: `node --test src/provider/dashboard.test.mjs` nesta pasta.
+- Interface: com `npm run dev -- --host 127.0.0.1` em execução na porta 5173, rode `python testes-dashboard.py` na raiz do repositório. Requer Python com Playwright e Chromium instalados, como os demais testes de interface do projeto. Um caminho opcional como primeiro argumento salva uma captura da dashboard filtrada.
+- O teste de interface simula a API: verifica atualização das três KPIs, limites de horário, validação, intervalo vazio, limpeza, respostas atrasadas, erro/recuperação, responsividade e preservação do gráfico. Não substitui a validação integrada com o backend.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:
