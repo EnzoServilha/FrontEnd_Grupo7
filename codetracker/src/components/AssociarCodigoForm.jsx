@@ -78,12 +78,13 @@ function AssociarCodigoForm({
     modoEdicao = false,
     contatoInicial = null,
     codigoInicial = "",
+    buscaInicial,
     onAdicionar,
     onRemover,
     onCadastrarContato,
     onEstadoChange,
 }) {
-    const [busca, setBusca] = useState(contatoInicial?.label ?? "");
+    const [busca, setBusca] = useState(buscaInicial ?? contatoInicial?.label ?? "",);
     const [sugestoes, setSugestoes] = useState([]);
     const [contato, setContato] = useState(contatoInicial);
     const [codigo, setCodigo] = useState(codigoInicial);
@@ -133,9 +134,8 @@ function AssociarCodigoForm({
     }, [busca, contato]);
 
     useEffect(() => {
-        if (modoEdicao) onEstadoChange?.({ codigo, contato });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [codigo, contato, modoEdicao]);
+        onEstadoChange?.({ codigo, contato, busca });
+    }, [codigo, contato, busca, onEstadoChange]);
 
     const adicionar = async () => {
         const codigoInformado = codigo.trim();

@@ -425,6 +425,16 @@ function CadastrarFornecedor() {
   };
 
   const voltarParaFornecedores = () => {
+    const retorno = location.state?.retornoPeca;
+
+    if (retorno) {
+      navigate(retorno.destino, {
+        state: retorno.estado,
+        replace: true,
+      });
+      return;
+    }
+
     navigate("/contatos", {
       state: {
         tipoAtivo: "fornecedores",
@@ -924,7 +934,7 @@ function CadastrarFornecedor() {
                 estilo="editar"
                 onClick={() => voltarParaFornecedores()}
               >
-                Cancelar
+                {location.state?.retornoPeca ? "Voltar para peça" : "Cancelar"}
               </Button>
               <Button
                 type="submit"

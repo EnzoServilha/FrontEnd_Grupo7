@@ -10,6 +10,7 @@ import AssociarCodigoForm, { montarPayloadCodigo } from "../components/AssociarC
 import AssimilarPecasForm from "../components/AssimilarPecasForm";
 import baseStyles from "./CadastrarCliente.module.css";
 import styles from "./CadastrarPeca.module.css";
+import { tratarTecladoFormulario } from "../utils/formulario";
 import HelpButton from "../helpfeat/HelpButton";
 
 const formularioInicial = {
@@ -84,9 +85,27 @@ function CadastrarPeca() {
   const [codigosAssociados, setCodigosAssociados] = useState([]);
   const [pecasAssimiladas, setPecasAssimiladas] = useState([]);
   const [dataCadastroOriginal, setDataCadastroOriginal] = useState(null);
+  const [estadoCodigo, setEstadoCodigo] = useState({
+    codigo: "",
+    contato: null,
+    busca: "",
+  });
   const [erroCadastro, setErroCadastro] = useState("");
 
   useEffect(() => {
+    const rascunho = location.state?.rascunhoPeca;
+
+    if (rascunho) {
+      setEtapa(rascunho.etapa);
+      setFormulario(rascunho.formulario);
+      setCodigosAssociados(rascunho.codigosAssociados);
+      setPecasAssimiladas(rascunho.pecasAssimiladas);
+      setDataCadastroOriginal(rascunho.dataCadastroOriginal);
+      setEstadoCodigo(rascunho.estadoCodigo);
+
+      return undefined;
+    }
+
     if (!modoEdicao) {
       setFormulario(formularioInicial);
       setCodigosAssociados([]);
@@ -121,7 +140,7 @@ function CadastrarPeca() {
     return () => {
       cancelado = true;
     };
-  }, [location.key, itemIdEdicao, modoEdicao]);
+  }, [location.key, location.state, itemIdEdicao, modoEdicao]);
 
   const atualizarCampo = (campo) => (event) => {
     setFormulario((dadosAtuais) => ({
@@ -166,8 +185,33 @@ function CadastrarPeca() {
   const removerPeca = (id) =>
     setPecasAssimiladas((itensAtuais) => itensAtuais.filter((item) => item.id !== id));
 
-  const cadastrarContato = (tipo) =>
-    navigate(tipo === "cliente" ? "/cadastrarCliente" : "/cadastrarFornecedor");
+  const cadastrarContato = (tipo) => {
+    const rascunhoPeca = {
+      etapa,
+      formulario: { ...formulario },
+      codigosAssociados: [...codigosAssociados],
+      pecasAssimiladas: [...pecasAssimiladas],
+      dataCadastroOriginal,
+      estadoCodigo: { ...estadoCodigo },
+    };
+
+    navigate(
+      tipo === "cliente"
+        ? "/cadastrarCliente"
+        : "/cadastrarFornecedor",
+      {
+        state: {
+          retornoPeca: {
+            destino: location.pathname + location.search,
+            estado: {
+              ...location.state,
+              rascunhoPeca,
+            },
+          },
+        },
+      },
+    );
+  };
 
   const cadastrarPeca = async (event) => {
     event.preventDefault();
@@ -203,7 +247,7 @@ function CadastrarPeca() {
       } else {
         await api.post("/itens", payload);
       }
-      navigate(-1);
+      navigate("/pecas", { replace: true });
     } catch (error) {
       console.error("Erro ao cadastrar peça:", error);
       const mensagem =
@@ -250,6 +294,8 @@ function CadastrarPeca() {
         >
           <ProgressoCadastro
             passos={passos}
+            etapaAtual={etapa}
+            onEtapaChange={setEtapa}
             lineColor={
               etapa === 1
                 ? "#e2e8f0"
@@ -260,7 +306,12 @@ function CadastrarPeca() {
           />
         </div>
 
-        <form className={baseStyles.form} onSubmit={cadastrarPeca}>
+        <form
+          className={baseStyles.form}
+          onSubmit={cadastrarPeca}
+          onKeyDown={tratarTecladoFormulario}
+          noValidate
+        >
           <section
             className={`${baseStyles.card} ${styles.card} ${etapa > 1 ? styles.listCard : ""
               }`}
@@ -340,6 +391,10 @@ function CadastrarPeca() {
 
                 <AssociarCodigoForm
                   itens={codigosAssociados}
+                  codigoInicial={estadoCodigo.codigo}
+                  contatoInicial={estadoCodigo.contato}
+                  buscaInicial={estadoCodigo.busca}
+                  onEstadoChange={setEstadoCodigo}
                   onAdicionar={adicionarCodigo}
                   onRemover={removerCodigo}
                   onCadastrarContato={cadastrarContato}
@@ -399,7 +454,7 @@ function CadastrarPeca() {
           <footer
             className={`${baseStyles.footerActions} ${styles.footerActions}`}
           >
-            <Button type="button" estilo="editar" onClick={() => navigate(-1)}>
+            <Button type="button" estilo="editar" onClick={() => navigate("/pecas", { replace: true })}>
               Cancelar
             </Button>
             <Button type="submit">{modoEdicao ? "Salvar" : "Cadastrar"}</Button>

@@ -245,6 +245,16 @@ function CadastrarCliente() {
   };
 
   const voltarParaClientes = (novoCliente) => {
+    const retorno = location.state?.retornoPeca;
+
+    if (retorno) {
+      navigate(retorno.destino, {
+        state: retorno.estado,
+        replace: true,
+      });
+      return;
+    }
+
     navigate("/contatos", {
       state: {
         tipoAtivo: "clientes",
@@ -700,7 +710,7 @@ function CadastrarCliente() {
                 estilo="editar"
                 onClick={() => voltarParaClientes()}
               >
-                Cancelar
+                {location.state?.retornoPeca ? "Voltar para peça" : "Cancelar"}
               </Button>
               <Button
                 type="submit"

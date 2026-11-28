@@ -46,28 +46,6 @@
   padding-top: 0;
 }
 
-.progressWrapper>div>div>div:first-child {
-  top: 11px;
-  right: 11px;
-  left: 11px;
-}
-
-/* .progressWrapper>div>div>div:not(:first-child) {
-  width: 23px;
-} */
-
-.progressWrapper>div>div>div:not(:first-child)>div {
-  width: 23px;
-  height: 23px;
-  font-size: 11px;
-}
-
-.progressWrapper span {
-  margin-top: 4px;
-  font-size: 12px;
-  line-height: 1.1;
-}
-
 .card {
   width: calc(100% - 66px);
   height: 227px;
@@ -670,22 +648,6 @@
   .progressWrapper {
     width: 100%;
     margin: 0 auto 8px;
-  }
-
-  .progressWrapper>div>div>div:first-child {
-    top: 16px;
-    right: 16px;
-    left: 16px;
-  }
-
-  .progressWrapper>div>div>div:not(:first-child),
-  .progressWrapper>div>div>div:not(:first-child)>div {
-    width: 32px;
-  }
-
-  .progressWrapper>div>div>div:not(:first-child)>div {
-    height: 32px;
-    font-size: 14px;
   }
 
   .progressWrapper span {
