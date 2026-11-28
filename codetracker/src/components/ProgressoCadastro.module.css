@@ -7,9 +7,10 @@
 
 .caixaProgresso {
   position: relative;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns:
+    repeat(var(--quantidadeEtapas), minmax(0, 1fr));
+  align-items: start;
   width: 100%;
   max-width: 600px;
 }
@@ -18,9 +19,10 @@
 .linhaFundo {
   position: absolute;
   top: 16px; /* Alinha no centro da bolinha de 32px */
-  left: 16px;
-  right: 16px;
+  left: calc(50% / var(--quantidadeEtapas));
+  right: calc(50% / var(--quantidadeEtapas));
   height: 4px;
+  transform: translateY(-50%);
   background-color: #e2e8f0;
   z-index: 1;
 }

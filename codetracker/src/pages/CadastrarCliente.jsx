@@ -22,6 +22,8 @@ import {
 } from "../utils/validations";
 import { useCep } from "../hooks/useCep";
 import ConfirmarEndereco from "../components/ConfirmarEndereco";
+import { compararEndereco } from "../utils/endereco";
+import { tratarTecladoFormulario } from "../utils/formulario";
 import HelpButton from "../helpfeat/HelpButton";
 
 const formularioInicial = {
@@ -60,40 +62,6 @@ const ufsValidas = new Set(
   "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO"
     .split(" "),
 );
-
-const camposConferenciaEndereco = [
-  ["logradouro", "Logradouro"],
-  ["bairro", "Bairro"],
-  ["cidade", "Cidade"],
-  ["uf", "UF"],
-];
-
-function normalizarEndereco(valor) {
-  return String(valor ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .toLowerCase();
-}
-
-function compararEndereco(informado, encontrado) {
-  return camposConferenciaEndereco
-    // Alguns CEPs não possuem logradouro ou bairro.
-    // Comparamos somente os campos disponíveis na consulta.
-    .filter(([campo]) => String(encontrado[campo] ?? "").trim())
-    .filter(
-      ([campo]) =>
-        normalizarEndereco(informado[campo]) !==
-        normalizarEndereco(encontrado[campo]),
-    )
-    .map(([campo, label]) => ({
-      campo,
-      label,
-      informado: informado[campo],
-      encontrado: encontrado[campo],
-    }));
-}
 
 function validarCliente(dados) {
   const erros = {};
@@ -162,14 +130,13 @@ function CadastrarCliente() {
   const [erros, setErros] = useState({});
   const [focoErro, setFocoErro] = useState(null);
   const [salvando, setSalvando] = useState(false);
-  const [confirmacaoEndereco, setConfirmacaoEndereco] = useState(null);
-
   const {
     buscarCep,
     cancelarConsulta,
     consultando,
     erroConsulta,
   } = useCep();
+  const [confirmacaoEndereco, setConfirmacaoEndereco] = useState(null);
 
   useEffect(() => {
     if (!focoErro) return;
@@ -506,6 +473,7 @@ function CadastrarCliente() {
         <form
           className={styles.form}
           onSubmit={cadastrarCliente}
+          onKeyDown={tratarTecladoFormulario}
           noValidate
         >
           <fieldset
@@ -608,6 +576,7 @@ function CadastrarCliente() {
                         value={formulario.nomeContato}
                         onChange={atualizarCampo("nomeContato")}
                         placeholder="Digite o nome do contato do cliente"
+                        erro={erros.nomeContato}
                       />
                     </div>
                   </div>
@@ -680,6 +649,7 @@ function CadastrarCliente() {
                         value={formulario.bairro}
                         onChange={atualizarCampo("bairro")}
                         placeholder="Digite o bairro do cliente"
+                        erro={erros.bairro}
                       />
                     </div>
 
@@ -690,6 +660,7 @@ function CadastrarCliente() {
                         value={formulario.logradouro}
                         onChange={atualizarCampo("logradouro")}
                         placeholder="Digite o logradouro do cliente"
+                        erro={erros.logradouro}
                       />
                       <Input
                         id="numero-cliente"
@@ -697,6 +668,7 @@ function CadastrarCliente() {
                         value={formulario.numero}
                         onChange={atualizarCampo("numero")}
                         placeholder="Digite o número do cliente"
+                        erro={erros.numero}
                       />
                       <Input
                         id="complemento-cliente"
@@ -704,6 +676,7 @@ function CadastrarCliente() {
                         value={formulario.complemento}
                         onChange={atualizarCampo("complemento")}
                         placeholder="Digite o complemento do cliente"
+                        erro={erros.complemento}
                       />
                     </div>
                   </div>

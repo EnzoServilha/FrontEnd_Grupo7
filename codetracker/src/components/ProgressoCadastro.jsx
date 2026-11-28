@@ -13,6 +13,7 @@ function ProgressoCadastro({
     <div className={styles.container}>
       <div
         className={styles.caixaProgresso}
+        style={{ "--quantidadeEtapas": Math.max(passos.length, 1) }}
         role="group"
         aria-label="Etapas do cadastro"
       >

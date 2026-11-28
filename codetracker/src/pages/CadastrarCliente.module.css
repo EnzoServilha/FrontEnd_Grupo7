@@ -35,14 +35,6 @@
   padding: 4px 0 0;
 }
 
-.progressWrapper span {
-  margin-top: 0;
-}
-
-.progressWrapper>div>div>div:not(:first-child) {
-  width: 32px;
-}
-
 .form {
   width: 100%;
 }
