@@ -66,6 +66,19 @@
   column-gap: 100px;
 }
 
+.requiredField {
+  position: relative;
+}
+
+.requiredField::before {
+  position: absolute;
+  top: 0;
+  left: -5px;
+  color: #dc2626;
+  content: "*";
+  font-size: 10px;
+}
+
 .column {
   display: flex;
   flex-direction: column;

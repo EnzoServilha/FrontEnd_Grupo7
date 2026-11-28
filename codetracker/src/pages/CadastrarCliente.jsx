@@ -245,6 +245,16 @@ function CadastrarCliente() {
   };
 
   const voltarParaClientes = (novoCliente) => {
+    const retorno = location.state?.retornoPeca;
+
+    if (retorno) {
+      navigate(retorno.destino, {
+        state: retorno.estado,
+        replace: true,
+      });
+      return;
+    }
+
     navigate("/contatos", {
       state: {
         tipoAtivo: "clientes",
@@ -514,16 +524,18 @@ function CadastrarCliente() {
                         </label>
                       </fieldset>
 
-                      <Input
-                        id="nome-cliente"
-                        label="Nome (obrigatório):"
-                        value={formulario.nome}
-                        onChange={atualizarCampo("nome")}
-                        placeholder="Digite o nome do cliente"
-                        maxLength={100}
-                        required
-                        erro={erros.nome}
-                      />
+                      <div className={styles.requiredField}>
+                        <Input
+                          id="nome-cliente"
+                          label="Nome (obrigatório):"
+                          value={formulario.nome}
+                          onChange={atualizarCampo("nome")}
+                          placeholder="Digite o nome do cliente"
+                          maxLength={100}
+                          required
+                          erro={erros.nome}
+                        />
+                      </div>
                       <Input
                         id="cnpj-cliente"
                         label={formulario.tipo === "pessoa" ? "CPF:" : "CNPJ:"}
@@ -700,7 +712,7 @@ function CadastrarCliente() {
                 estilo="editar"
                 onClick={() => voltarParaClientes()}
               >
-                Cancelar
+                {location.state?.retornoPeca ? "Voltar para peça" : "Cancelar"}
               </Button>
               <Button
                 type="submit"

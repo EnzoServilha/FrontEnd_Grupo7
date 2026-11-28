@@ -78,12 +78,13 @@ function AssociarCodigoForm({
     modoEdicao = false,
     contatoInicial = null,
     codigoInicial = "",
+    buscaInicial,
     onAdicionar,
     onRemover,
     onCadastrarContato,
     onEstadoChange,
 }) {
-    const [busca, setBusca] = useState(contatoInicial?.label ?? "");
+    const [busca, setBusca] = useState(buscaInicial ?? contatoInicial?.label ?? "",);
     const [sugestoes, setSugestoes] = useState([]);
     const [contato, setContato] = useState(contatoInicial);
     const [codigo, setCodigo] = useState(codigoInicial);
@@ -133,13 +134,15 @@ function AssociarCodigoForm({
     }, [busca, contato]);
 
     useEffect(() => {
-        if (modoEdicao) onEstadoChange?.({ codigo, contato });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [codigo, contato, modoEdicao]);
+        onEstadoChange?.({ codigo, contato, busca });
+    }, [codigo, contato, busca, onEstadoChange]);
 
     const adicionar = async () => {
         const codigoInformado = codigo.trim();
-        if (!codigoInformado) return;
+        if (!codigoInformado) {
+            setErro("Informe o código que deseja associar.");
+            return;
+        }
 
         if (!contato) {
             setErro("Selecione um cliente ou fornecedor antes de associar o código.");
@@ -188,7 +191,15 @@ function AssociarCodigoForm({
                         setContato(null);
                     }}
                     onKeyDown={(event) => {
-                        if (event.key === "Enter") event.preventDefault();
+                        if (
+                            event.key !== "Enter" ||
+                            event.nativeEvent.isComposing ||
+                            event.ctrlKey
+                        ) {
+                            return;
+                        }
+                        event.preventDefault();
+                        event.stopPropagation();
                     }}
                 />
             </div>
@@ -226,9 +237,18 @@ function AssociarCodigoForm({
                     value={codigo}
                     onChange={(event) => setCodigo(event.target.value)}
                     onKeyDown={(event) => {
-                        if (event.key === "Enter") {
-                            event.preventDefault();
-                            if (!modoEdicao) adicionar();
+                        if (
+                            event.key !== "Enter" ||
+                            event.nativeEvent.isComposing ||
+                            event.ctrlKey
+                        ) {
+                            return;
+                        }
+                        event.preventDefault();
+                        event.stopPropagation();
+
+                        if (!modoEdicao && !event.repeat) {
+                            adicionar();
                         }
                     }}
                 />

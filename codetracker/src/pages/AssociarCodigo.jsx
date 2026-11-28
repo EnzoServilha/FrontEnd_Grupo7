@@ -29,11 +29,17 @@ function AssociarCodigo() {
     }
     : null;
 
-  const [pendentes, setPendentes] = useState([]);
-  const [estadoEdicao, setEstadoEdicao] = useState({
-    codigo: codigoInicial,
-    contato: contatoInicial,
-  });
+  const [pendentes, setPendentes] = useState(
+    () => location.state?.rascunhoAssociacao?.pendentes ?? [],
+  );
+  const [estadoEdicao, setEstadoEdicao] = useState(
+    () =>
+      location.state?.rascunhoAssociacao?.estadoEdicao ?? {
+        codigo: codigoInicial,
+        contato: contatoInicial,
+        busca: contatoInicial?.label ?? "",
+      },
+  );
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
 
@@ -47,11 +53,45 @@ function AssociarCodigo() {
   const removerPendente = (id) =>
     setPendentes((atuais) => atuais.filter((pendente) => pendente.id !== id));
 
-  const cadastrarContato = (tipo) =>
-    navigate(tipo === "cliente" ? "/cadastrarCliente" : "/cadastrarFornecedor");
+  const cadastrarContato = (tipo) => {
+    navigate(
+      tipo === "cliente"
+        ? "/cadastrarCliente"
+        : "/cadastrarFornecedor",
+      {
+        state: {
+          retornoPeca: {
+            destino: location.pathname + location.search,
+            estado: {
+              ...location.state,
+              rascunhoAssociacao: {
+                pendentes: [...pendentes],
+                estadoEdicao: { ...estadoEdicao },
+              },
+            },
+          },
+        },
+      },
+    );
+  };
+
+  const voltarParaPeca = () => {
+    if (!item?.id) {
+      navigate("/pecas", { replace: true });
+      return;
+    }
+
+    navigate(`/verMaisPeca?id=${item.id}`, {
+      state: {
+        item: { id: item.id },
+      },
+      replace: true,
+    });
+  };
 
   const confirmar = async (event) => {
     event.preventDefault();
+    if (salvando) return;
     setErro("");
 
     if (!item?.id) {
@@ -92,7 +132,7 @@ function AssociarCodigo() {
         }
       }
 
-      navigate(-1);
+      voltarParaPeca();
     } catch (error) {
       console.error("Erro ao salvar código associado:", error);
       setErro(
@@ -127,8 +167,9 @@ function AssociarCodigo() {
             <AssociarCodigoForm
               itens={pendentes}
               modoEdicao={modoEdicao}
-              contatoInicial={contatoInicial}
-              codigoInicial={codigoInicial}
+              contatoInicial={estadoEdicao.contato}
+              codigoInicial={estadoEdicao.codigo}
+              buscaInicial={estadoEdicao.busca}
               onAdicionar={adicionarPendente}
               onRemover={removerPendente}
               onCadastrarContato={cadastrarContato}
@@ -137,7 +178,12 @@ function AssociarCodigo() {
           </section>
 
           <footer className={`${baseStyles.footerActions} ${styles.footerActions}`}>
-            <Button type="button" estilo="editar" onClick={() => navigate(-1)}>
+            <Button
+              type="button"
+              estilo="editar"
+              onClick={voltarParaPeca}
+              disabled={salvando}
+            >
               Cancelar
             </Button>
             <Button type="submit" disabled={salvando}>
