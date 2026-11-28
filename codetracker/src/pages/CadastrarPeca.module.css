@@ -448,6 +448,10 @@
   padding-top: 24px;
 }
 
+.card.validationCard {
+  height: auto;
+}
+
 @media (min-width: 900px) {
   .header>h1 {
     font-size: 22px;

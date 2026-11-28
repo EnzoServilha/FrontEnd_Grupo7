@@ -524,16 +524,18 @@ function CadastrarCliente() {
                         </label>
                       </fieldset>
 
-                      <Input
-                        id="nome-cliente"
-                        label="Nome (obrigatório):"
-                        value={formulario.nome}
-                        onChange={atualizarCampo("nome")}
-                        placeholder="Digite o nome do cliente"
-                        maxLength={100}
-                        required
-                        erro={erros.nome}
-                      />
+                      <div className={styles.requiredField}>
+                        <Input
+                          id="nome-cliente"
+                          label="Nome (obrigatório):"
+                          value={formulario.nome}
+                          onChange={atualizarCampo("nome")}
+                          placeholder="Digite o nome do cliente"
+                          maxLength={100}
+                          required
+                          erro={erros.nome}
+                        />
+                      </div>
                       <Input
                         id="cnpj-cliente"
                         label={formulario.tipo === "pessoa" ? "CPF:" : "CNPJ:"}
