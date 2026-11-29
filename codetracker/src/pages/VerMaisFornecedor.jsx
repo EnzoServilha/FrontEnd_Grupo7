@@ -64,7 +64,6 @@ const camposDaBusca = (mov, campo) => {
 const colunas = [
   { name: "Status", ordena: true, tipo: "string" },
   { name: "Valor Total", ordena: true, tipo: "number" },
-  { name: "Pagador do Frete (mock)", ordena: false, tipo: "string" },
   { name: "Preço do Frete", ordena: true, tipo: "number" },
   { name: "Preço do Imposto", ordena: true, tipo: "number" },
   { name: "Preço dos Produtos", ordena: true, tipo: "number" },
@@ -213,7 +212,7 @@ function VerMaisFornecedor() {
   const linhas = comprasFiltradas.map((mov) => ({
     id: mov.id,
     cells: [
-      texto(mov.status?.nome), moeda(mov.valorTotal), "XXXXXXXXX",
+      texto(mov.status?.nome), moeda(mov.valorTotal),
       moeda(mov.precoFrete), moeda(mov.totalGastoImpostos), moeda(mov.precoProdutos),
       texto(mov.qtdItens), dataFormatada(mov.dataEntrega), dataFormatada(mov.dataEntregaPrevista),
       dataFormatada(mov.dataMovimentacao),
@@ -293,7 +292,6 @@ function VerMaisFornecedor() {
               <section className={styles.kpiContainer}>
                 <div className={styles.kpiRow}>
                   <Kpi title="Entregas dentro do Prazo" value={dados.erroHistorico ? placeholder : indicadores.prazo} />
-                  <Kpi title="Entregas com Frete Pago (mock)" value="XX%" />
                   <Kpi title="Mediana de Tempo de Entrega" value={dados.erroHistorico ? placeholder : indicadores.mediana} />
                 </div>
               </section>

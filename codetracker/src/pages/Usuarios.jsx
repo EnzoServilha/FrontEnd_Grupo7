@@ -4,6 +4,7 @@ import { api } from "../provider/api";
 import Button from "../components/Button";
 import Filtro from "../components/Filtro";
 import Header from "../components/Header";
+import RegistroDelecao from "../components/RegistroDelecao";
 import SearchBar from "../components/SearchBar";
 import Table from "../components/Table";
 import styles from "./Usuarios.module.css";
@@ -13,6 +14,7 @@ const placeholder = "---";
 const tabs = [
   ["meu-usuario", "Meu usuário"],
   ["administrar", "Administrar Usuários"],
+  ["delecao", "Registro de Deleção"],
 ];
 
 // Pesquisar por
@@ -26,7 +28,7 @@ const camposBusca = [
 const statusDisponiveis = [
   ["todos", "Todos os status"],
   ["ativo", "Ativo"],
-  ["desativo", "Desativo"],
+  ["desativo", "Desativado"],
 ];
 
 const cargosDisponiveis = [
@@ -66,8 +68,9 @@ const formatarData = (valor) => {
   return String(valor);
 };
 
+// O back devolve o texto do erro em "mensagem"
 const mensagemDeErro = (error, padrao) =>
-  error?.response?.data?.message || padrao;
+  error?.response?.data?.mensagem || error?.response?.data?.message || padrao;
 
 const normalizarUsuario = (usuario) => {
   const cargoRole = usuario.permissao?.nome ?? usuario.cargo ?? null;
@@ -82,7 +85,7 @@ const normalizarUsuario = (usuario) => {
     cargoRole,
     cargo: cargoRole === "ROLE_ADMIN" ? "Admin" : "Comum",
     ativo,
-    status: ativo ? "Ativo" : "Desativo",
+    status: ativo ? "Ativo" : "Desativado",
     statusClass: ativo ? "ativo" : "desativo",
   };
 };
@@ -243,6 +246,10 @@ function Usuarios() {
 
   const alternarStatusSelecionados = () => {
     if (selecionados.length === 0) return;
+    if (selecionados.includes(1)) {
+      alert("O usuário com ID 01 não pode ser desativado.");
+      return;
+    }
     // TODO: gerar aqui o log de desativação.
     executarNosSelecionados((usuario) =>
       usuario.ativo
@@ -295,7 +302,9 @@ function Usuarios() {
           </div>
         )}
 
-        {mostrarMeuUsuario ? (
+        {isAdmin && tabAtiva === "delecao" ? (
+          <RegistroDelecao usuarios={usuariosNormalizados} />
+        ) : mostrarMeuUsuario ? (
           <section className={styles.card} aria-label="Meu usuário">
             <div className={styles.cardTitle}>
               <h1>Meu Usuário</h1>

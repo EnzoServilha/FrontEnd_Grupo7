@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../provider/api";
 import Button from "../components/Button";
-import DeleteModal from "../components/DeleteModal";
 import Filtro from "../components/Filtro";
 import Header from "../components/Header";
+import SearchBar from "../components/SearchBar";
 import TablePaginada from "../components/TablePaginada";
 import styles from "./Pedidos.module.css";
 
@@ -157,13 +157,13 @@ function Pedidos() {
   const [pedidos, setPedidos] = useState([]);
   const [pedidosOriginais, setPedidosOriginais] = useState([]);
   const [selecionados, setSelecionados] = useState([]);
+  const [busca, setBusca] = useState("");
   const [tabAtiva, setTabAtiva] = useState("todos");
   const [filtros, setFiltros] = useState(FILTROS_VAZIOS);
   const [rascunhoFiltros, setRascunhoFiltros] = useState(FILTROS_VAZIOS);
   const [tiposDisponiveis, setTiposDisponiveis] = useState([]);
   const [statusDisponiveis, setStatusDisponiveis] = useState([]);
   const [filtroAberto, setFiltroAberto] = useState(false);
-  const [modalExcluirAberto, setModalExcluirAberto] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [versao, setVersao] = useState(0); // força recarregar a lista
   const [mensagem, setMensagem] = useState("");
@@ -176,8 +176,9 @@ function Pedidos() {
 
     const tipoNome = original.tipo?.nome ?? original.tipo;
     const statusNome = String(original.status?.nome ?? original.status ?? "").toUpperCase();
+    const tipoTexto = String(tipoNome ?? "").toUpperCase();
 
-    if (tipoNome === "COTACAO" || statusNome !== "PENDENTE") {
+    if (tipoTexto.includes("SAIDA") || tipoTexto === "COTACAO" || statusNome !== "PENDENTE") {
       setMensagem("Somente pedidos pendentes, que não sejam cotações, podem ser editados.");
       return;
     }
@@ -250,11 +251,20 @@ function Pedidos() {
 
   // As abas filtram no front, sobre o que o back devolveu
   const pedidosFiltrados = useMemo(
-    () =>
-      pedidos.filter(
-        (pedido) => tabAtiva === "todos" || pedido.categoria === tabAtiva,
-      ),
-    [pedidos, tabAtiva],
+    () => {
+      const termo = busca.trim().toLocaleLowerCase("pt-BR");
+      return pedidos.filter((pedido) => {
+        if (tabAtiva !== "todos" && pedido.categoria !== tabAtiva) return false;
+        if (!termo) return true;
+        return [
+          pedido.id,
+          pedido.tipo,
+          pedido.status,
+          pedido.usuarioCriador,
+        ].some((valor) => String(valor ?? "").toLocaleLowerCase("pt-BR").includes(termo));
+      });
+    },
+    [pedidos, tabAtiva, busca],
   );
 
   const originaisPorId = useMemo(
@@ -332,20 +342,6 @@ function Pedidos() {
     ];
   });
 
-  const cancelarSelecionados = async () => {
-    if (selecionados.length === 0) return setModalExcluirAberto(false);
-    try {
-      setMensagem("");
-      await api.patch("/movimentacoes/status", { ids: selecionados, acao: "CANCELAR" });
-      setSelecionados([]);
-      setVersao((v) => v + 1);
-    } catch (error) {
-      setMensagem(error.response?.data?.message ?? "Não foi possível cancelar os pedidos.");
-    } finally {
-      setModalExcluirAberto(false);
-    }
-  };
-
   return (
     <div className={styles.page}>
       <Header />
@@ -371,6 +367,13 @@ function Pedidos() {
 
         <section className={styles.toolbar} aria-label="Ações dos pedidos">
           <div className={styles.searchActions}>
+            <SearchBar
+              campo="Código interno"
+              placeholder="Buscar pedido por código interno..."
+              value={busca}
+              onChange={(event) => setBusca(event.target.value)}
+              ariaLabel="Buscar pedidos por código interno"
+            />
             <div className={styles.menuContainer}>
               <Filtro ariaLabel="Filtrar pedidos" onClick={alternarFiltro} />
 
@@ -498,16 +501,6 @@ function Pedidos() {
               >
                 Editar
               </Button>
-              <Button
-                icone="deletar"
-                estilo="deletar"
-                disabled={selecionados.length === 0}
-                onClick={() => {
-                  if (selecionados.length > 0) setModalExcluirAberto(true);
-                }}
-              >
-                Deletar
-              </Button>
             </div>
           </div>
         </section>
@@ -544,11 +537,6 @@ function Pedidos() {
         </section>
       </main>
 
-      <DeleteModal
-        isOpen={modalExcluirAberto}
-        onClose={() => setModalExcluirAberto(false)}
-        onConfirm={cancelarSelecionados}
-      />
     </div>
   );
 }

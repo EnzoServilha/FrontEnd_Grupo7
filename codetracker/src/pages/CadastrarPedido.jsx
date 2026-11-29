@@ -24,13 +24,93 @@ const extrairLista = (dados) =>
         ? dados.conteudo
         : [];
 
+/* ---------- Máscaras e validações de campos ---------- */
+
+const MAX_DIGITOS_MOEDA = 10; // até R$ 99.999.999,99
+const MAX_DIGITOS_QUANTIDADE = 6;
+const MAX_DIGITOS_NOTA_FISCAL = 9;
+const MAX_OBSERVACOES = 255;
+
+const formatarMoeda = (valor) =>
+  new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(Number(valor));
+
+const somenteDigitos = (valor) => String(valor ?? "").replace(/\D/g, "");
+
+// Máscara de moeda digitada da direita para a esquerda: "5" -> "R$ 0,05", "1234" -> "R$ 12,34"
+const mascararMoeda = (valor) => {
+  const digitos = somenteDigitos(valor).slice(0, MAX_DIGITOS_MOEDA);
+  return formatarMoeda(Number(digitos || 0) / 100);
+};
+
+// Igual à anterior, mas sem valor padrão: zerar o campo deixa ele vazio (preço unitário)
+const mascararMoedaOpcional = (valor) =>
+  Number(somenteDigitos(valor) || 0) === 0 ? "" : mascararMoeda(valor);
+
+// "R$ 1.234,56" -> 1234.56
+const lerMoeda = (valor) =>
+  Number(somenteDigitos(valor).slice(0, MAX_DIGITOS_MOEDA) || 0) / 100;
+
+// Número vindo do back (12.5) -> texto mascarado ("R$ 12,50")
+const campoMoeda = (valor) => mascararMoeda(Math.round((Number(valor) || 0) * 100));
+
+const MOEDA_ZERO = formatarMoeda(0);
+
+const mascararQuantidade = (valor) =>
+  somenteDigitos(valor).slice(0, MAX_DIGITOS_QUANTIDADE).replace(/^0+(?=\d)/, "");
+
+const mascararNotaFiscal = (valor) => somenteDigitos(valor).slice(0, MAX_DIGITOS_NOTA_FISCAL);
+
+// Data de hoje no fuso do usuário, no formato do <input type="date"> (yyyy-mm-dd)
+const dataIsoDeHoje = () => {
+  const agora = new Date();
+  const mes = String(agora.getMonth() + 1).padStart(2, "0");
+  const dia = String(agora.getDate()).padStart(2, "0");
+  return `${agora.getFullYear()}-${mes}-${dia}`;
+};
+
+const dataIsoValida = (iso) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  const [ano, mes, dia] = iso.split("-").map(Number);
+  const data = new Date(ano, mes - 1, dia);
+  return (
+    ano >= 2000 &&
+    ano <= 2100 &&
+    data.getFullYear() === ano &&
+    data.getMonth() === mes - 1 &&
+    data.getDate() === dia
+  );
+};
+
+// A data prevista é opcional, mas se preenchida não pode ser anterior a hoje.
+// `dataGravada`: na edição, a data que já estava salva não é revalidada (pedido atrasado continua editável).
+const erroDataPrevista = (iso, dataGravada = "") => {
+  if (!iso) return "";
+  if (!dataIsoValida(iso)) return "Informe uma data válida.";
+  if (iso === dataGravada) return "";
+  if (iso < dataIsoDeHoje()) return "A data prevista de entrega não pode ser anterior a hoje.";
+  return "";
+};
+
+// Mensagem pequena em vermelho embaixo de um campo
+function MensagemCampo({ children }) {
+  if (!children) return null;
+  return (
+    <small role="alert" style={{ display: "block", marginTop: 4, fontSize: 12, color: "#b91c1c" }}>
+      {children}
+    </small>
+  );
+}
+
 const formularioInicial = {
   tipo: "compra",
   dataPrevista: "",
   observacoes: "",
   numeroNotaFiscal: "",
-  precoImposto: "",
-  precoFrete: "",
+  precoImposto: MOEDA_ZERO, // valor padrão: R$ 0,00
+  precoFrete: MOEDA_ZERO, // valor padrão: R$ 0,00
 };
 
 // O status não é enviado: o back define PENDENTE ao criar
@@ -94,8 +174,8 @@ const formularioDaCotacao = (cotacao) => ({
   dataPrevista: cotacao.dataEntregaPrevista ?? "",
   observacoes: cotacao.observacoes ?? "",
   numeroNotaFiscal: "",
-  precoImposto: dinheiroParaInput(cotacao.totalGastoImpostos),
-  precoFrete: dinheiroParaInput(cotacao.precoFrete),
+  precoImposto: campoMoeda(cotacao.totalGastoImpostos),
+  precoFrete: campoMoeda(cotacao.precoFrete),
 });
 
 // Formulário preenchido com o pedido que está sendo editado
@@ -104,15 +184,9 @@ const formularioDoPedido = (movimentacao) => ({
   dataPrevista: movimentacao.dataEntregaPrevista ?? "",
   observacoes: movimentacao.observacoes ?? "",
   numeroNotaFiscal: movimentacao.numeroNotaFiscal ?? "",
-  precoImposto: dinheiroParaInput(movimentacao.totalGastoImpostos),
-  precoFrete: dinheiroParaInput(movimentacao.precoFrete),
+  precoImposto: campoMoeda(movimentacao.totalGastoImpostos),
+  precoFrete: campoMoeda(movimentacao.precoFrete),
 });
-
-const formatarMoeda = (valor) =>
-  new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(Number(valor));
 
 /**
  * Executa os passos em sequência. Se algum falhar, desfaz os que já deram certo,
@@ -149,13 +223,37 @@ async function executarAtomico(passos) {
   }
 }
 
+// O back responde { timestamp, status, erro, mensagem }. Também aceita os formatos
+// padrão do Spring ({ message, detail }) e corpo em texto puro.
+const textoDoBack = (error) => {
+  const dados = error?.response?.data;
+  if (typeof dados === "string") return dados.trim();
+  return String(dados?.mensagem ?? dados?.message ?? dados?.detail ?? "").trim();
+};
+
+// Mensagem para o usuário: a do back quando existe; senão uma explicação pelo tipo de falha.
+const mensagemPorStatus = (error, padrao) => {
+  if (!error?.response) {
+    // Erro de rede (a requisição saiu, mas nada voltou) x erro do próprio front
+    return error?.request
+      ? "Sem resposta do servidor. Verifique sua conexão e tente novamente."
+      : (padrao ?? error?.message ?? "");
+  }
+
+  const doBack = textoDoBack(error);
+  if (doBack) return doBack;
+
+  const status = error.response.status;
+  if (status === 401) return "Sua sessão expirou. Entre novamente para continuar.";
+  if (status === 403) return "Você não tem permissão para realizar esta ação.";
+  if (status === 404) return "O registro não foi encontrado. Atualize a página e tente de novo.";
+  if (status >= 500) return "O servidor encontrou um erro. Tente novamente em instantes.";
+
+  return padrao;
+};
+
 const mensagemDeErro = (error) => {
-  const dados = error.response?.data;
-  const motivoBack =
-    dados?.message ??
-    dados?.detail ??
-    dados?.error ??
-    (typeof dados === "string" && dados ? dados : null);
+  const motivoBack = mensagemPorStatus(error, null);
   const detalhe = [error.etapa, error.response?.status ? `HTTP ${error.response.status}` : null]
     .filter(Boolean)
     .join(", ");
@@ -172,6 +270,80 @@ const mensagemDeErro = (error) => {
   }
   return motivo;
 };
+
+const MSG_COTACAO_NAO_PENDENTE =
+  "Esta cotação não está mais pendente (já foi concluída ou cancelada) e não pode gerar uma nova venda.";
+const MSG_PERIODO_FECHADO =
+  "O período de estoque atual está fechado. Abra um período e atualize a página para gerar a venda.";
+
+/**
+ * Traduz o 409 (regra de negócio recusada) do fechamento da cotação em uma orientação
+ * para o usuário.
+ *
+ * Devolve { texto, etapa, bloqueia }:
+ *  - texto:    mensagem para mostrar na tela
+ *  - etapa:    etapa em que o usuário deve ficar para corrigir (null = não muda)
+ *  - bloqueia: true quando a venda não tem como seguir nesta tela (só resta voltar)
+ */
+function interpretarConflitoVenda(mensagemBack, itens) {
+  const original = String(mensagemBack ?? "").trim();
+  const minusculo = original.toLowerCase();
+
+  // "Estoque insuficiente para o item 12. Quantidade solicitada: 5. Quantidade disponível: 2"
+  const estoque = original.match(
+    /item (\d+)\.\s*Quantidade solicitada:\s*(\d+)\.\s*Quantidade dispon[ií]vel:\s*(\d+)/i,
+  );
+  if (estoque) {
+    const [, itemId, solicitada, disponivel] = estoque;
+    const codigo = itens.find((item) => String(item.itemId) === itemId)?.codigo ?? `#${itemId}`;
+    const semEstoque = Number(disponivel) === 0;
+    return {
+      texto: semEstoque
+        ? `A peça ${codigo} está sem estoque disponível (foram pedidas ${solicitada}). Remova a peça da venda ou registre uma entrada dela antes de continuar.`
+        : `Estoque insuficiente para a peça ${codigo}: foram pedidas ${solicitada} e há apenas ${disponivel} disponível(is). Reduza a quantidade ou remova a peça para continuar.`,
+      etapa: 2,
+      bloqueia: false,
+      estoque: { itemId: Number(itemId), disponivel: Number(disponivel) },
+    };
+  }
+
+  if (minusculo.includes("cotações pendentes") || minusculo.includes("não é uma cotação")) {
+    return { texto: MSG_COTACAO_NAO_PENDENTE, etapa: null, bloqueia: true };
+  }
+
+  if (minusculo.includes("períodos abertos")) {
+    return { texto: MSG_PERIODO_FECHADO, etapa: null, bloqueia: true };
+  }
+
+  if (minusculo.includes("não possui itens")) {
+    return {
+      texto: "A cotação não tem peças cadastradas, então não é possível gerar a venda.",
+      etapa: null,
+      bloqueia: true,
+    };
+  }
+
+  // Item fora da cotação, quantidade acima da cotada, item repetido, quantidade ou preço inválidos
+  if (
+    minusculo.includes("não presente na cotação") ||
+    minusculo.includes("superar a quantidade cotada") ||
+    minusculo.includes("mais de uma vez") ||
+    minusculo.includes("maior que zero") ||
+    minusculo.includes("preço unitário")
+  ) {
+    return {
+      texto: `${original.replace(/\.$/, "")}. Confira as peças da venda e tente de novo.`,
+      etapa: 2,
+      bloqueia: false,
+    };
+  }
+
+  return {
+    texto: original || "Não foi possível gerar a venda por um conflito com o estado atual da cotação.",
+    etapa: null,
+    bloqueia: false,
+  };
+}
 
 /**
  * Barra de pesquisa para escolher um cliente ou um fornecedor.
@@ -381,7 +553,7 @@ function CadastrarPedido() {
   // Modos da página:
   // - cadastro: sem state
   // - venda:    state.cotacaoId (conclusão de uma cotação)
-  // - edição:   state.pedidoId  (edição de um pedido pendente)
+  // - edição:   state.pedidoId  (edição de um pedido pendente que não seja cotação)
   const cotacaoId = state?.cotacaoId ?? null;
   const pedidoId = state?.pedidoId ?? null;
   const modoVenda = cotacaoId !== null;
@@ -407,6 +579,8 @@ function CadastrarPedido() {
   const [focoErro, setFocoErro] = useState(null);
   const [errosItem, setErrosItem] = useState({});
   const [erro, setErro] = useState("");
+  // Peça que o back recusou por falta de estoque: { itemId, disponivel } | null
+  const [conflitoEstoque, setConflitoEstoque] = useState(null);
 
   // Tipo efetivo do pedido: define quais campos aparecem e quais são obrigatórios
   const tipoPedido = modoVenda
@@ -443,7 +617,8 @@ function CadastrarPedido() {
           respostaItensMovimentacao,
         ] = await Promise.all([
           api.get("/periodos/ultimo"),
-          api.get("/itens", { params: PARAMS_CATALOGO }),
+          // Na venda não se adiciona peça nova: o catálogo não é necessário
+          modoVenda ? Promise.resolve(null) : api.get("/itens", { params: PARAMS_CATALOGO }),
           temOrigem ? api.get(`/movimentacoes/${origemId}`) : Promise.resolve(null),
           temOrigem
             ? api.get(`/itensNaMovimentacao/movimentacao/${origemId}`)
@@ -451,7 +626,7 @@ function CadastrarPedido() {
         ]);
 
         // /itens devolve uma Page ({ content }) ou 204 sem corpo: extrairLista cobre os dois
-        const itens = extrairLista(respostaItens.data).filter((item) => item.ativo !== false);
+        const itens = extrairLista(respostaItens?.data).filter((item) => item.ativo !== false);
 
         setPeriodoAtual(respostaPeriodo.data ?? null);
 
@@ -468,17 +643,26 @@ function CadastrarPedido() {
         if (modoVenda) {
           setFormulario(formularioDaCotacao(movimentacao));
           setItensPedido(itensDaOrigem);
-          // Permite reaproveitar a linha da cotação se a peça for removida e adicionada de novo
+          // Guarda as linhas da cotação: a quantidade de cada peça é o teto da venda
           setItensOriginais(itensDaOrigem);
-          // Na venda também é possível adicionar peças que não estão na cotação
-          setItensDisponiveis(itens);
+          setItensDisponiveis([]);
+
+          // Evita o 409 no envio: cotação que não está pendente ou período fechado
+          // não geram venda, então a tela já abre bloqueada com o motivo.
+          if (movimentacao.tipo?.nome !== "COTACAO" || movimentacao.status?.nome !== "PENDENTE") {
+            setBloqueado(true);
+            setErro(MSG_COTACAO_NAO_PENDENTE);
+          } else if (respostaPeriodo.data?.fechado === true) {
+            setBloqueado(true);
+            setErro(MSG_PERIODO_FECHADO);
+          }
           return;
         }
 
-        // Edição: só pedidos pendentes (compra, venda ou cotação)
-        if (movimentacao.status?.nome !== "PENDENTE") {
+        // Edição: só pedidos pendentes e que não sejam cotação (cotações são imutáveis)
+        if (movimentacao.status?.nome !== "PENDENTE" || movimentacao.tipo?.nome === "COTACAO") {
           setBloqueado(true);
-          setErro("Somente pedidos pendentes podem ser editados.");
+          setErro("Somente pedidos pendentes, que não sejam cotações, podem ser editados.");
         }
 
         setFormulario(formularioDoPedido(movimentacao));
@@ -492,11 +676,11 @@ function CadastrarPedido() {
         setItensDisponiveis([]);
         if (origemId !== null) {
           setBloqueado(true);
-          setErro(
-            modoVenda
-              ? "Não foi possível carregar a cotação para gerar a venda."
-              : "Não foi possível carregar o pedido para edição.",
-          );
+          const base = modoVenda
+            ? "Não foi possível carregar a cotação para gerar a venda."
+            : "Não foi possível carregar o pedido para edição.";
+          const motivo = mensagemPorStatus(error, "");
+          setErro(motivo ? `${base} ${motivo}` : base);
         }
       } finally {
         setCarregandoItens(false);
@@ -520,171 +704,66 @@ function CadastrarPedido() {
     }).slice(0, 5);
   }, [itensDisponiveis, pesquisaPeca]);
 
-  const revisarErrosExistentes = (dados, cliente, fornecedor) => {
-    const verificacao = validarFormulario(
-      dados,
-      cliente,
-      fornecedor,
-    );
-
-    setErrosCampos((atuais) => {
-      const novos = { ...atuais };
-      let mudou = false;
-
-      for (const campo of Object.keys(atuais)) {
-        if (verificacao[campo]) {
-          if (novos[campo] !== verificacao[campo]) {
-            novos[campo] = verificacao[campo];
-            mudou = true;
-          }
-        } else {
-          delete novos[campo];
-          mudou = true;
-        }
-      }
-
-      return mudou ? novos : atuais;
-    });
+  // Limpa o aviso de erro quando o usuário volta a editar (menos quando a tela está bloqueada)
+  const limparErro = () => {
+    if (!bloqueado) setErro("");
   };
 
-  const atualizarCampo = (campo) => (event) => {
-    let valor = event.target.value;
-
-    if (campo === "precoImposto" || campo === "precoFrete") {
-      valor = mascaraDinheiro(valor);
-    }
-
-    const proximoFormulario = {
-      ...formulario,
+  // `mascara` (opcional) transforma o texto digitado antes de guardá-lo
+  const atualizarCampo = (campo, mascara) => (event) => {
+    const valor = mascara ? mascara(event.target.value) : event.target.value;
+    limparErro();
+    setFormulario((dadosAtuais) => ({
+      ...dadosAtuais,
       [campo]: valor,
-    };
+    }));
+  };
 
-    setFormulario(proximoFormulario);
+  // Erros mostrados embaixo dos campos, enquanto o usuário preenche
+  const errosCampos = useMemo(
+    () => ({
+      dataPrevista: erroDataPrevista(
+        formulario.dataPrevista,
+        modoEdicao ? (movimentacaoOrigem?.dataEntregaPrevista ?? "") : "",
+      ),
+      observacoes:
+        String(formulario.observacoes ?? "").length > MAX_OBSERVACOES
+          ? `As observações podem ter no máximo ${MAX_OBSERVACOES} caracteres.`
+          : "",
+    }),
+    [formulario.dataPrevista, formulario.observacoes, modoEdicao, movimentacaoOrigem],
+  );
 
-    revisarErrosExistentes(
-      proximoFormulario,
-      clienteSelecionado,
-      fornecedorSelecionado,
+  // Venda: quantidade que veio da cotação (teto para cada peça)
+  const quantidadeCotada = (itemId) =>
+    Number(itensOriginais.find((original) => original.itemId === itemId)?.quantidade ?? 0);
+
+  // Venda: altera só a quantidade da peça (a validação completa roda no envio)
+  const alterarQuantidade = (itemId, valor) => {
+    if (conflitoEstoque?.itemId === itemId) setConflitoEstoque(null);
+    setItensPedido((itensAtuais) =>
+      itensAtuais.map((item) =>
+        item.itemId === itemId ? { ...item, quantidade: valor } : item,
+      ),
     );
   };
 
-  const limparErroCampo = (campo) => {
-  setErrosCampos((atuais) => {
-    if (!atuais[campo]) return atuais;
-
-    const novos = { ...atuais };
-    delete novos[campo];
-
-    return novos;
-  });
-};
-
-  const selecionarCliente = (cliente) => {
-    setClienteSelecionado(cliente);
-
-    revisarErrosExistentes(
-      formulario,
-      cliente,
-      fornecedorSelecionado,
+  // Venda: altera o preço unitário da peça (a validação completa roda no envio)
+  const alterarPreco = (itemId, valor) => {
+    setItensPedido((itensAtuais) =>
+      itensAtuais.map((item) =>
+        item.itemId === itemId ? { ...item, precoUnitario: valor } : item,
+      ),
     );
-  };
-
-  const selecionarFornecedor = (fornecedor) => {
-    setFornecedorSelecionado(fornecedor);
-
-    revisarErrosExistentes(
-      formulario,
-      clienteSelecionado,
-      fornecedor,
-    );
-  };
-
-  const atualizarCampoItem = (campo, valor) => {
-
-    if (campo === "precoUnitario") {
-      valor = mascaraDinheiro(valor);
-    }
-    if (campo === "quantidade" && !/^\d*$/.test(valor)) {
-      return;
-    }
-
-    const proximos = {
-      peca: pesquisaPeca,
-      quantidade,
-      precoUnitario,
-      [campo]: valor,
-    };
-
-    if (campo === "peca") {
-      setPesquisaPeca(valor);
-    } else if (campo === "quantidade") {
-      setQuantidade(valor);
-    } else if (campo === "precoUnitario") {
-      setPrecoUnitario(valor);
-    }
-
-    setErrosItem((atuais) => {
-      if (!atuais[campo]) return atuais;
-
-      const novos = { ...atuais };
-
-      if (!String(valor).trim()) {
-        delete novos[campo];
-        return novos;
-      }
-
-      // O erro de peça não encontrada depende da pesquisa no catálogo.
-      // Enquanto não mudar o texto, preservamos essa mensagem.
-      if (campo === "peca") {
-        if (valor === pesquisaPeca) return atuais;
-
-        if (String(valor).trim()) {
-          delete novos.peca;
-        } else {
-          novos.peca = "Informe a peça que deseja adicionar.";
-        }
-        return novos;
-      }
-
-      const verificacao = validarCamposItem(
-        proximos.peca,
-        proximos.quantidade,
-        proximos.precoUnitario,
-      );
-
-      if (verificacao[campo]) {
-        novos[campo] = verificacao[campo];
-      } else {
-        delete novos[campo];
-      }
-      return novos;
-    });
   };
 
   const adicionarItem = () => {
-    if (salvando || carregandoItens || bloqueado) return;
+    // Na venda não se adiciona peça: só altera a quantidade ou remove
+    if (modoVenda) return;
 
-    const encontrados = validarCamposItem(
-      pesquisaPeca,
-      quantidade,
-      precoUnitario,
-    );
-    setErrosItem(encontrados);
-
-    if (Object.keys(encontrados).length > 0) {
-      const campos = [
-        ["peca", "pesquisa-peca-pedido"],
-        ["precoUnitario", "preco-unitario"],
-        ["quantidade", "quantidade-item"],
-      ];
-
-      const primeiro = campos.find(
-        ([campo]) => encontrados[campo],
-      );
-
-      if (primeiro) {
-        setFocoErro({ id: primeiro[1] });
-      }
+    const termo = pesquisaPeca.trim();
+    const qtd = lerNumero(quantidade);
+    const preco = lerMoeda(precoUnitario);
 
       return;
     }
@@ -713,7 +792,13 @@ function CadastrarPedido() {
         peca: "Peça não encontrada. Confira o código informado.",
       }));
 
-      setFocoErro({ id: "pesquisa-peca-pedido" });
+    if (!Number.isInteger(qtd) || qtd <= 0) {
+      setErro("Informe uma quantidade inteira maior que zero.");
+      return;
+    }
+
+    if (!(preco > 0)) {
+      setErro("Informe um preço unitário maior que zero.");
       return;
     }
 
@@ -728,7 +813,7 @@ function CadastrarPedido() {
         );
       }
 
-      // Peça que já estava no pedido (ou na cotação), foi removida e voltou: reaproveita a linha original
+      // Peça que já estava no pedido, foi removida e voltou: reaproveita a linha original
       // (evita tentar criar de novo uma linha que o back ainda tem)
       const original = itensOriginais.find((o) => o.itemId === itemSelecionado.id);
       if (original) {
@@ -757,6 +842,10 @@ function CadastrarPedido() {
   };
 
   const removerItem = (itemId) => {
+    if (conflitoEstoque?.itemId === itemId) {
+      setConflitoEstoque(null);
+      setErro("");
+    }
     setItensPedido((itensAtuais) =>
       itensAtuais.filter((item) => item.itemId !== itemId),
     );
@@ -770,14 +859,8 @@ function CadastrarPedido() {
   });
 
   const montarCorpoMovimentacao = (periodoId, tipoId) => ({
-    totalGastoImpostos:
-      lerNumero(formulario.precoImposto) === 0
-        ? null
-        : lerNumero(formulario.precoImposto),
-    precoFrete:
-      lerNumero(formulario.precoFrete) === 0
-        ? null
-        : lerNumero(formulario.precoFrete),
+    totalGastoImpostos: lerMoeda(formulario.precoImposto),
+    precoFrete: lerMoeda(formulario.precoFrete),
     dataEntregaPrevista: formulario.dataPrevista || null,
     // Pedido novo: o back preenche a entrega ao concluir. Edição: mantém o que já existe.
     dataEntrega: modoEdicao ? (movimentacaoOrigem?.dataEntrega ?? null) : null,
@@ -807,25 +890,73 @@ function CadastrarPedido() {
         "Selecione o fornecedor na lista de resultados da busca.";
     }
 
-    const imposto = lerNumero(dados.precoImposto);
-    const frete = lerNumero(dados.precoFrete);
-
-    if (!Number.isFinite(imposto) || imposto < 0) {
-      erros.precoImposto =
-        "Informe um valor maior ou igual a zero, ou deixe vazio.";
-    }
-    if (!Number.isFinite(frete) || frete < 0) {
-      erros.precoFrete =
-        "Informe um valor maior ou igual a zero, ou deixe vazio.";
+    const imposto = lerMoeda(formulario.precoImposto);
+    const frete = lerMoeda(formulario.precoFrete);
+    if (!Number.isFinite(imposto) || imposto < 0 || !Number.isFinite(frete) || frete < 0) {
+      return "Informe valores válidos (maiores ou iguais a zero) para imposto e frete.";
     }
 
-    return erros;
+    // Erros dos campos (data prevista, observações): mostra o primeiro
+    const erroDeCampo = Object.values(errosCampos).find(Boolean);
+    if (erroDeCampo) return erroDeCampo;
+
+    return "";
+  };
+
+  // Venda: erro da quantidade de uma peça (vazio = válida). Vale de 1 até a quantidade cotada.
+  const erroQuantidadeVenda = (item) => {
+    const cotada = quantidadeCotada(item.itemId);
+    const qtd = Number(item.quantidade);
+
+    if (cotada === 0) return "Peça fora da cotação";
+    if (String(item.quantidade ?? "") === "" || !Number.isInteger(qtd) || qtd <= 0) {
+      return "Informe a quantidade";
+    }
+    if (qtd > cotada) return `Máximo de ${cotada} (quantidade cotada)`;
+    return "";
+  };
+
+  // Venda: erro do preço unitário de uma peça (vazio = válido)
+  const erroPrecoVenda = (item) =>
+    lerNumero(item.precoUnitario) > 0 ? "" : "Informe um preço maior que zero";
+
+  // Venda: cada peça precisa ser da cotação, com quantidade inteira entre 1 e a quantidade cotada
+  // e preço unitário maior que zero
+  const validarItensDaVenda = () => {
+    const quantidadeInvalida = itensPedido.find((item) => erroQuantidadeVenda(item));
+    if (quantidadeInvalida) {
+      return `Peça ${quantidadeInvalida.codigo}: ${erroQuantidadeVenda(quantidadeInvalida)}.`;
+    }
+
+    const precoInvalido = itensPedido.find((item) => erroPrecoVenda(item));
+    if (precoInvalido) {
+      return `Peça ${precoInvalido.codigo}: ${erroPrecoVenda(precoInvalido)}.`;
+    }
+
+    return "";
+  };
+
+  // Etapa 1 -> 2: só avança com os dados gerais válidos
+  const avancarParaPecas = () => {
+    const erroFormulario = validarFormulario();
+    if (erroFormulario) {
+      setErro(erroFormulario);
+      return;
+    }
+    limparErro();
+    setEtapa(2);
   };
 
   // Cadastro: cria o pedido e depois os itens. Se algo falhar, desfaz tudo
   // (apaga os itens criados e cancela o pedido, que a API não permite apagar).
   const criarPedido = async (periodoId) => {
     const tipoSelecionado = configuracaoTipo[formulario.tipo] ?? configuracaoTipo.compra;
+    // Nunca cria o pedido (nem a cotação) sem peças
+    if (itensPedido.length === 0) {
+      throw new Error("Adicione pelo menos uma peça ao pedido antes de cadastrar.");
+    }
+
+    const ehCotacao = formulario.tipo === "cotacao";
     let movimentacaoId = null;
 
     try {
@@ -846,7 +977,11 @@ function CadastrarPedido() {
         },
         ...itensPedido.map((item) => ({
           executar: () => api.post("/itensNaMovimentacao", corpoItem(movimentacaoId, item)),
-          desfazer: (resposta) => api.delete(`/itensNaMovimentacao/${resposta.data.id}`),
+          // Itens de cotação não podem ser apagados (cotação é imutável):
+          // o cancelamento do pedido já desfaz o cadastro.
+          desfazer: ehCotacao
+            ? undefined
+            : (resposta) => api.delete(`/itensNaMovimentacao/${resposta.data.id}`),
         })),
       ]);
     } catch (error) {
@@ -922,6 +1057,12 @@ function CadastrarPedido() {
 
     if (bloqueado || salvando) return;
 
+    // Enter em um campo da etapa 1 dispara o envio do formulário: aqui só avança para as peças
+    if (etapa === 1) {
+      avancarParaPecas();
+      return;
+    }
+
     // Na edição o período é o do próprio pedido; nos demais, o período aberto
     const periodoId = modoEdicao
       ? (movimentacaoOrigem?.periodo?.id ?? periodoAtual?.id)
@@ -969,33 +1110,37 @@ function CadastrarPedido() {
       return;
     }
 
+    if (modoVenda) {
+      const erroItens = validarItensDaVenda();
+      if (erroItens) {
+        setErro(erroItens);
+        return;
+      }
+    }
+
     try {
       setSalvando(true);
       setErro("");
+      setConflitoEstoque(null);
 
       if (modoEdicao) {
         await salvarEdicao(periodoId);
       } else if (modoVenda) {
         // Uma única chamada transacional no back: cria a saída PENDENTE, salva os itens
         // e define o status final da cotação (parcial ou completa).
-        // Os itens podem incluir peças que não estavam na cotação.
+        // Só vão peças da cotação, com quantidade menor ou igual à cotada
+        // e o preço unitário (que pode ter sido alterado nesta tela).
         await api.post(`/movimentacoes/cotacoes/${cotacaoId}/fechamento`, {
           periodoId,
-          totalGastoImpostos:
-            lerNumero(formulario.precoImposto) === 0
-              ? null
-              : lerNumero(formulario.precoImposto),
-          precoFrete:
-            lerNumero(formulario.precoFrete) === 0
-              ? null
-              : lerNumero(formulario.precoFrete),
+          totalGastoImpostos: lerMoeda(formulario.precoImposto),
+          precoFrete: lerMoeda(formulario.precoFrete),
           dataEntregaPrevista: formulario.dataPrevista || null,
           observacoes: formulario.observacoes?.trim() || null,
           numeroNotaFiscal: formulario.numeroNotaFiscal?.trim() || null,
           itens: itensPedido.map((item) => ({
             itemId: item.itemId,
             qtd: Number(item.quantidade),
-            precoUnitario: Number(item.precoUnitario),
+            precoUnitario: lerNumero(item.precoUnitario),
           })),
         });
       } else {
@@ -1005,7 +1150,18 @@ function CadastrarPedido() {
       navigate(-1);
     } catch (error) {
       console.error("Erro ao salvar pedido:", error);
-      setErro(mensagemDeErro(error));
+
+      // 409 ao gerar a venda: o back recusou por regra de negócio. Explica o motivo,
+      // leva o usuário à etapa certa e mantém tudo o que ele já preencheu.
+      if (modoVenda && error.response?.status === 409) {
+        const conflito = interpretarConflitoVenda(textoDoBack(error), itensPedido);
+        setErro(conflito.texto);
+        setConflitoEstoque(conflito.estoque ?? null);
+        if (conflito.bloqueia) setBloqueado(true);
+        if (conflito.etapa) setEtapa(conflito.etapa);
+      } else {
+        setErro(mensagemDeErro(error));
+      }
     } finally {
       setSalvando(false);
     }
@@ -1138,30 +1294,24 @@ function CadastrarPedido() {
                       id="numero-nota-fiscal"
                       label="Nº Nota Fiscal:"
                       value={formulario.numeroNotaFiscal}
-                      onChange={atualizarCampo("numeroNotaFiscal")}
-                      placeholder="Digite o número da nota fiscal"
+                      onChange={atualizarCampo("numeroNotaFiscal", mascararNotaFiscal)}
+                      placeholder="Somente números (até 9 dígitos)"
                     />
 
                     <Input
                       id="preco-imposto"
                       label="Preço do Imposto:"
                       value={formulario.precoImposto}
-                      type="text"
-                      inputMode="numeric"
-                      onChange={atualizarCampo("precoImposto")}
-                      placeholder="Digite o preço do imposto"
-                      erro={errosCampos.precoImposto}
+                      onChange={atualizarCampo("precoImposto", mascararMoeda)}
+                      placeholder="R$ 0,00"
                     />
 
                     <Input
                       id="preco-frete"
                       label="Preço Gasto Frete:"
                       value={formulario.precoFrete}
-                      type="text"
-                      inputMode="numeric"
-                      onChange={atualizarCampo("precoFrete")}
-                      placeholder="Digite o valor do frete"
-                      erro={errosCampos.precoFrete}
+                      onChange={atualizarCampo("precoFrete", mascararMoeda)}
+                      placeholder="R$ 0,00"
                     />
 
                   </div>
@@ -1174,6 +1324,7 @@ function CadastrarPedido() {
                       value={formulario.dataPrevista}
                       onChange={atualizarCampo("dataPrevista")}
                     />
+                    <MensagemCampo>{errosCampos.dataPrevista}</MensagemCampo>
 
                     <label className={styles.textareaField} htmlFor="observacoes-pedido">
                       <span>Observações:</span>
@@ -1182,7 +1333,12 @@ function CadastrarPedido() {
                         value={formulario.observacoes}
                         onChange={atualizarCampo("observacoes")}
                         placeholder="Digite a descrição"
+                        maxLength={MAX_OBSERVACOES}
                       />
+                      <small style={{ fontSize: 12, color: "#64748b" }}>
+                        {String(formulario.observacoes ?? "").length}/{MAX_OBSERVACOES}
+                      </small>
+                      <MensagemCampo>{errosCampos.observacoes}</MensagemCampo>
                     </label>
                   </div>
                 </div>
@@ -1190,125 +1346,97 @@ function CadastrarPedido() {
                 {erro && <p className={styles.errorMessage}>{erro}</p>}
 
                 <div className={styles.cardActionsRight}>
-                  <Button
-                    type="button"
-                    estilo="editar"
-                    onClick={() => setEtapa(2)}
-                    disabled={salvando}
-                  >
-                    Próximo
-                  </Button>
+                  <div style={{ display: "flex", gap: "12px", justifyContent: "flex-end" }}>
+                    <Button type="button" estilo="cinza" onClick={() => navigate(-1)}>
+                      Cancelar
+                    </Button>
+                    <Button type="button" estilo="editar" onClick={avancarParaPecas}>
+                      Próximo
+                    </Button>
+                  </div>
                 </div>
               </>
             ) : (
               <>
                 <h2 id="titulo-pecas">Peças</h2>
 
-                <div className={styles.inventoryGrid}>
-                  <div className={styles.searchField}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <circle cx="11" cy="11" r="7" />
-                      <path d="m20 20-4-4" />
-                    </svg>
-
-                    <input
-                      id="pesquisa-peca-pedido"
-                      type="text"
-                      autoComplete="off"
-                      value={pesquisaPeca}
-                      onChange={(event) =>
-                        atualizarCampoItem("peca", event.target.value)
-                      }
-                      onKeyDown={(event) => {
-                        if (
-                          event.key !== "Enter" ||
-                          event.nativeEvent.isComposing ||
-                          event.ctrlKey
-                        ) {
-                          return;
-                        }
-                        event.preventDefault();
-                        event.stopPropagation();
-                      }}
-                      placeholder="Busque pelo código interno da peça"
-                      aria-label="Pesquisar peça pelo código interno"
-                      aria-invalid={errosItem.peca ? true : undefined}
-                      aria-describedby={
-                        errosItem.peca ? "pesquisa-peca-pedido-erro" : undefined
-                      }
-                    />
-                  </div>
-
-                  {errosItem.peca && (
-                    <small
-                      id="pesquisa-peca-pedido-erro"
-                      className={styles.fieldError}
-                    >
-                      {errosItem.peca}
-                    </small>
-                  )}
-
-                  {carregandoItens ? (
-                    <p className={styles.errorMessage}>Carregando peças...</p>
-                  ) : itensDisponiveis.length > 0 ? (
-                    <div className={styles.suggestionList}>
-                      {itensFiltrados.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className={styles.suggestionItem}
-                          onClick={() => {
-                            atualizarCampoItem("peca", item.codigoInterno);
-                            setErro("");
-                          }}
-                        >
-                          {item.codigoInterno} · {item.marca ?? "---"}
-                        </button>
-                      ))}
+                {/* Na venda não há busca nem inclusão de peças: só altera quantidade ou remove */}
+                {!modoVenda && (
+                  <div className={styles.inventoryGrid}>
+                    <div className={styles.searchField}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="11" cy="11" r="7" />
+                        <path d="m20 20-4-4" />
+                      </svg>
+                      <input
+                        type="text"
+                        value={pesquisaPeca}
+                        onChange={(event) => setPesquisaPeca(event.target.value)}
+                        // Enter dentro do <form> enviaria o pedido sem querer
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") event.preventDefault();
+                        }}
+                        placeholder="Busque pelo código interno da peça"
+                      />
                     </div>
-                  ) : (
-                    <p className={styles.errorMessage}>Nenhuma peça disponível para este pedido.</p>
-                  )}
 
-                  <div className={styles.inlineInputs}>
-                    <Input
-                      id="preco-unitario"
-                      label="Preço unitário:"
-                      value={precoUnitario}
-                      type="text"
-                      inputMode="numeric"
-                      onChange={(event) =>
-                        atualizarCampoItem("precoUnitario", event.target.value)
-                      }
-                      placeholder="Ex.: 12,50"
-                      erro={errosItem.precoUnitario}
-                    />
+                    {carregandoItens ? (
+                      <p className={styles.errorMessage}>Carregando peças...</p>
+                    ) : itensDisponiveis.length > 0 ? (
+                      <div className={styles.suggestionList}>
+                        {itensFiltrados.map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            className={styles.suggestionItem}
+                            onClick={() => {
+                              setPesquisaPeca(item.codigoInterno);
+                              setErro("");
+                            }}
+                          >
+                            {item.codigoInterno} · {item.marca ?? "---"}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className={styles.errorMessage}>Nenhuma peça disponível para este pedido.</p>
+                    )}
 
-                    <Input
-                      id="quantidade-item"
-                      label="Quantidade:"
-                      value={quantidade}
-                      type="text"
-                      inputMode="numeric"
-                      onChange={(event) =>
-                        atualizarCampoItem("quantidade", event.target.value)
-                      }
-                      placeholder="Digite a quantidade da peça"
-                      erro={errosItem.quantidade}
-                    />
+                    <div className={styles.inlineInputs}>
+                      <Input
+                        id="preco-unitario"
+                        label="Preço Unitário:"
+                        value={precoUnitario}
+                        onChange={(event) => {
+                          limparErro();
+                          setPrecoUnitario(mascararMoedaOpcional(event.target.value));
+                        }}
+                        placeholder="R$ 0,00"
+                      />
+
+                      <Input
+                        id="quantidade-item"
+                        label="Quantidade:"
+                        value={quantidade}
+                        onChange={(event) => {
+                          limparErro();
+                          setQuantidade(mascararQuantidade(event.target.value));
+                        }}
+                        placeholder="Somente números inteiros"
+                      />
+                    </div>
+
+                    <div className={styles.addButton}>
+                      <Button type="button" onClick={adicionarItem}>
+                        Adicionar
+                      </Button>
+                    </div>
                   </div>
+                )}
 
-                  <div className={styles.addButton}>
-                    <Button
-                      type="button"
-                      estilo="editar"
-                      onClick={adicionarItem}
-                      disabled={bloqueado || carregandoItens || salvando}
-                    >
-                      Adicionar
-                    </Button>
-                  </div>
-                </div>
+                {modoVenda && carregandoItens && (
+                  <p className={styles.errorMessage}>Carregando peças da cotação...</p>
+                )}
 
                 {erro && <p className={styles.errorMessage}>{erro}</p>}
 
@@ -1317,7 +1445,7 @@ function CadastrarPedido() {
                     <thead>
                       <tr>
                         <th>Código Interno</th>
-                        <th>Quantidade Solicitada</th>
+                        <th>{modoVenda ? "Quantidade" : "Quantidade Solicitada"}</th>
                         <th>Preço Unitário</th>
                         <th>Preço Total</th>
                         <th>Marca</th>
@@ -1325,44 +1453,117 @@ function CadastrarPedido() {
                       </tr>
                     </thead>
                     <tbody>
-                      {itensPedido.map((item) => (
-                        <tr key={item.id}>
-                          <td>
-                            {item.codigo}
-                            {modoVenda && item.novo && <small> (fora da cotação)</small>}
-                          </td>
-                          <td>{item.quantidade}</td>
-                          <td>{formatarMoeda(item.precoUnitario)}</td>
-                          <td>
-                            {formatarMoeda(
-                              Number(item.quantidade) * Number(item.precoUnitario),
-                            )}
-                          </td>
-                          <td>{item.marca}</td>
-                          <td>
-                            <Button
-                              type="button"
-                              estilo="deletar"
-                              onClick={() => removerItem(item.itemId)}
-                            >
-                              Remover
-                            </Button>
-                          </td>
-                        </tr>
-                      ))}
+                      {itensPedido.map((item) => {
+                        const semSaldo = conflitoEstoque?.itemId === item.itemId;
+
+                        return (
+                          <tr
+                            key={item.id}
+                            style={semSaldo ? { background: "#fef2f2" } : undefined}
+                          >
+                            <td>
+                              {item.codigo}
+                              {semSaldo && (
+                                <small style={{ display: "block", color: "#b91c1c" }}>
+                                  {conflitoEstoque.disponivel === 0
+                                    ? "Sem estoque disponível"
+                                    : `Disponível: ${conflitoEstoque.disponivel}`}
+                                </small>
+                              )}
+                            </td>
+                            <td>
+                              {modoVenda ? (
+                                <>
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    maxLength={MAX_DIGITOS_QUANTIDADE}
+                                    value={item.quantidade}
+                                    aria-label={`Quantidade da peça ${item.codigo}`}
+                                    onChange={(event) =>
+                                      alterarQuantidade(
+                                        item.itemId,
+                                        mascararQuantidade(event.target.value),
+                                      )
+                                    }
+                                    // Enter dentro do <form> enviaria a venda sem querer
+                                    onKeyDown={(event) => {
+                                      if (event.key === "Enter") event.preventDefault();
+                                    }}
+                                    style={{ width: 80 }}
+                                  />
+                                  <small> de {quantidadeCotada(item.itemId)}</small>
+                                  <MensagemCampo>{erroQuantidadeVenda(item)}</MensagemCampo>
+                                </>
+                              ) : (
+                                item.quantidade
+                              )}
+                            </td>
+                            <td>
+                              {modoVenda ? (
+                                <>
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    value={formatarMoeda(item.precoUnitario)}
+                                    aria-label={`Preço unitário da peça ${item.codigo}`}
+                                    onChange={(event) =>
+                                      alterarPreco(item.itemId, lerMoeda(event.target.value))
+                                    }
+                                    // Enter dentro do <form> enviaria a venda sem querer
+                                    onKeyDown={(event) => {
+                                      if (event.key === "Enter") event.preventDefault();
+                                    }}
+                                    style={{ width: 120 }}
+                                  />
+                                  <MensagemCampo>{erroPrecoVenda(item)}</MensagemCampo>
+                                </>
+                              ) : (
+                                formatarMoeda(item.precoUnitario)
+                              )}
+                            </td>
+                            <td>
+                              {formatarMoeda(
+                                Number(item.quantidade) * lerNumero(item.precoUnitario),
+                              )}
+                            </td>
+                            <td>{item.marca}</td>
+                            <td>
+                              <Button
+                                type="button"
+                                estilo="deletar"
+                                onClick={() => removerItem(item.itemId)}
+                              >
+                                Remover
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
 
-                <div className={styles.cardActionsLeft}>
-                  <Button
-                    type="button"
-                    estilo="editar"
-                    onClick={() => setEtapa(1)}
-                    disabled={salvando}
-                  >
+                {!carregandoItens && itensPedido.length === 0 && (
+                  <p className={styles.errorMessage}>
+                    {modoVenda
+                      ? "A venda precisa ter pelo menos uma peça."
+                      : "Adicione pelo menos uma peça para cadastrar o pedido."}
+                  </p>
+                )}
+
+                <div className={styles.footerActions}>
+                  <Button type="button" estilo="cinza" onClick={() => setEtapa(1)}>
                     Anterior
                   </Button>
+                  <div className={styles.footerRight}>
+                    <Button type="button" estilo="cinza" onClick={() => navigate(-1)}>
+                      Cancelar
+                    </Button>
+                    <Button type="submit" disabled={bloqueado || carregandoItens || salvando || itensPedido.length === 0}>
+                      {salvando ? "Salvando..." : textoSubmit}
+                    </Button>
+                  </div>
                 </div>
               </>
             )}

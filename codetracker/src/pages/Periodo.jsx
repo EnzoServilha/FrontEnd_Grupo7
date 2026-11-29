@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import Button from "../components/Button";
 import DeleteModal from "../components/DeleteModal";
+import RollbackModal from "../components/RollbackModal";
 import Filtro from "../components/Filtro";
 import Header from "../components/Header";
 import SearchBar from "../components/SearchBar";
@@ -85,6 +86,17 @@ function mapearPeriodo(periodo) {
   };
 }
 
+// Só controla a exibição do botão; a proteção real é o verificarAcesso no back.
+// Ajuste o caminho (permissao.nome) se o seu login guardar a permissão de outro jeito.
+function usuarioEhAdmin() {
+  try {
+    const usuario = JSON.parse(localStorage.getItem("usuarioLogado"));
+    return usuario?.role === "ROLE_ADMIN";
+  } catch {
+    return false;
+  }
+}
+
 function Periodo() {
   const navigate = useNavigate();
   const [periodos, setPeriodos] = useState([]);
@@ -99,6 +111,9 @@ function Periodo() {
   const [menuBuscaAberto, setMenuBuscaAberto] = useState(false);
   const [filtroAberto, setFiltroAberto] = useState(false);
   const [modalExcluirAberto, setModalExcluirAberto] = useState(false);
+  const [modalRollbackAberto, setModalRollbackAberto] = useState(false);
+  const [executandoRollback, setExecutandoRollback] = useState(false);
+  const [ehAdmin] = useState(usuarioEhAdmin);
 
   // Espera o usuário parar de digitar antes de consultar a API
   useEffect(() => {
@@ -177,6 +192,25 @@ function Periodo() {
     setModalExcluirAberto(false);
   };
 
+  const confirmarRollback = async () => {
+    setExecutandoRollback(true);
+    setErro("");
+    try {
+      await api.delete("/periodos/rollback");
+      setModalRollbackAberto(false);
+      await carregarPeriodos();
+    } catch (error) {
+      console.error("Erro ao realizar rollback do período:", error);
+      setModalRollbackAberto(false);
+      setErro(
+        error.response?.data?.message ||
+        "Não foi possível realizar o rollback do período.",
+      );
+    } finally {
+      setExecutandoRollback(false);
+    }
+  };
+
   const columns = [
     { name: "Número", ordena: false, tipo: "string" },
     { name: "Data de cadastro", ordena: true, tipo: "date" },
@@ -192,7 +226,7 @@ function Periodo() {
         className={styles.periodLink}
         onClick={() => navigate("/verMaisPeriodo", { state: { periodo } })}
       >
-        {periodo.numero}
+        {periodo.fechado ? periodo.numero : `${periodo.numero} (Atual)`}
       </button>,
       periodo.dataCadastro,
       periodo.totalPecas,
@@ -204,6 +238,21 @@ function Periodo() {
     ([valor]) => valor === campoBusca,
   )?.[1];
 
+  if (!ehAdmin) {
+    return (
+      <div className={styles.page}>
+        <Header />
+        <main className={styles.content}>
+          <ServerResponse
+            type="error"
+            title="Acesso restrito"
+            message="A tela de períodos está disponível somente para administradores."
+          />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.page}>
       <Header />
@@ -213,7 +262,7 @@ function Periodo() {
         {erro && (
           <ServerResponse
             type="error"
-            title="Falha ao carregar"
+            title="Falha na operação"
             message={erro}
           />
         )}
@@ -351,6 +400,16 @@ function Periodo() {
           </div>
 
           <div className={styles.actionButtons}>
+            {ehAdmin && (
+              <button
+                type="button"
+                className={styles.rollbackButton}
+                onClick={() => setModalRollbackAberto(true)}
+                disabled={carregando || executandoRollback}
+              >
+                Rollback
+              </button>
+            )}
             <Button
               icone="adicionar"
               onClick={() => navigate("/cadastrarPeriodo")}
@@ -388,6 +447,15 @@ function Periodo() {
         onClose={() => setModalExcluirAberto(false)}
         onConfirm={excluirSelecionados}
       />
+
+      {ehAdmin && (
+        <RollbackModal
+          isOpen={modalRollbackAberto}
+          onClose={() => setModalRollbackAberto(false)}
+          onConfirm={confirmarRollback}
+          carregando={executandoRollback}
+        />
+      )}
     </div>
   );
 }
