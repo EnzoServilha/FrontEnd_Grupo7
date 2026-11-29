@@ -563,7 +563,7 @@ function VerMaisPecas() {
     cells: [similar.codigoInterno, similar.marca],
   }));
 
-  const voltar = () => navigate(-1);
+  const voltar = () => { navigate("/pecas", { replace: true }); };
 
   const gerarEtiqueta = async () => {
     if (!peca?.id || solicitandoEtiqueta) return;

@@ -141,16 +141,16 @@ function CadastrarUsuario() {
 
     return (
         <div className={baseStyles.page}>
-            <header className={`${baseStyles.header} ${pecaStyles.header}`}>
+            <header className={baseStyles.header}>
                 <Logo />
                 <h1>{modoEdicao ? "Editar Usuário" : "Cadastrar Usuário"}</h1>
 
-                <div className={pecaStyles.helpAction}>
+                <div className={baseStyles.helpAction}>
                     <HelpButton />
                 </div>
             </header>
 
-            <main className={baseStyles.content}>
+            <main className={`${baseStyles.content} ${styles.content}`}>
                 <form className={baseStyles.form} onSubmit={salvar} noValidate>
                     <section
                         className={`${baseStyles.card} ${styles.card}`}
@@ -166,6 +166,7 @@ function CadastrarUsuario() {
                                     value={formulario.nome}
                                     onChange={(event) => atualizar("nome", event.target.value)}
                                     placeholder="Digite o nome completo"
+                                    maxLength={100}
                                 />
                                 {erros.nome && <small className={styles.erroCampo}>{erros.nome}</small>}
 
@@ -175,6 +176,7 @@ function CadastrarUsuario() {
                                     value={formulario.email}
                                     onChange={(event) => atualizar("email", event.target.value)}
                                     placeholder="Digite o e-mail de acesso"
+                                    maxLength={100}
                                 />
                                 {erros.email && <small className={styles.erroCampo}>{erros.email}</small>}
                             </div>

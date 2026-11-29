@@ -12,7 +12,109 @@
   height: calc(100vh - 70px);
 
   box-sizing: border-box;
-  overflow: hidden;
+  overflow: auto;
+}
+
+.filtro {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 20px;
+  flex-shrink: 0;
+}
+
+.filtroTitulo h1 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  color: #1e293b;
+}
+
+.filtroTitulo p {
+  color: #64748b;
+  font-size: 13px;
+  margin: 0 0 16px;
+}
+
+.filtroCampos {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.filtrosRapidos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filtroRapido {
+  box-sizing: border-box;
+  height: 44px;
+  padding: 10px 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #f0f4f8;
+  color: #1a2b4c;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filtroRapido:hover {
+  background: #e2e8f0;
+}
+
+.filtroRapido[aria-pressed="true"] {
+  background: #0052cc;
+  border-color: #0052cc;
+  color: #fff;
+}
+
+.filtroRapido:focus-visible {
+  outline: 2px solid #0052cc;
+  outline-offset: 2px;
+}
+
+.filtroCampos label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.filtroCampos input {
+  box-sizing: border-box;
+  height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font: inherit;
+  color: #1e293b;
+  background: #fff;
+  max-width: 100%;
+}
+
+.filtroCampos input:focus-visible {
+  outline: 2px solid #0052cc;
+  outline-offset: 2px;
+}
+
+.erroFiltro,
+.cardError {
+  color: #a63a3a;
+  font-size: 14px;
+}
+
+.erroFiltro {
+  margin: 8px 0 0;
+}
+
+.erroFiltro:empty {
+  display: none;
 }
 
 /* Layout dos Três Cards */
@@ -109,7 +211,7 @@
   width: 100%;
   /* Ocupa dinamicamente 100% da área útil interna da section */
   flex: 1;
-  min-height: 0;
+  min-height: 220px;
 }
 
 /* Responsividade Adaptada para manter proporção da tela */
@@ -140,5 +242,10 @@
   .cardsGrid {
     grid-template-columns: 1fr;
     gap: 12px;
+  }
+
+  .filtroCampos label {
+    width: 100%;
+    min-width: 0;
   }
 }

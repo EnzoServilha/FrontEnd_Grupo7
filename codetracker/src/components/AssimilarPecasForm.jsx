@@ -27,7 +27,18 @@ function AssimilarPecasForm({ itens = [], idsExcluidos = [], onAdicionar, onRemo
     const [resultados, setResultados] = useState([]);
     const [erro, setErro] = useState("");
 
-    const disponivel = (peca) => !idsExcluidos.includes(peca.id);
+    const disponivel = (peca) => {
+        if (peca?.id == null) return false;
+
+        const id = String(peca.id);
+
+        return (
+            !idsExcluidos.some(
+                (excluido) => excluido != null && String(excluido) === id,
+            ) &&
+            !itens.some((item) => String(item.id) === id)
+        );
+    };
     const sugestoes = resultados.filter(disponivel).slice(0, 8);
 
     useEffect(() => {
@@ -67,6 +78,11 @@ function AssimilarPecasForm({ itens = [], idsExcluidos = [], onAdicionar, onRemo
     }, [busca]);
 
     const incluir = (peca) => {
+        if (!disponivel(peca)) {
+            setErro("Essa peça já foi adicionada ou não pode ser selecionada.");
+            return;
+        }
+
         onAdicionar?.(peca);
         setBusca("");
         setResultados([]);
@@ -75,29 +91,52 @@ function AssimilarPecasForm({ itens = [], idsExcluidos = [], onAdicionar, onRemo
 
     const adicionar = async () => {
         const termo = busca.trim();
-        if (!termo) return;
 
+        if (termo.length < 2) {
+            setErro("Digite ao menos dois caracteres para pesquisar a peça.");
+            return;
+        }
         setErro("");
 
         try {
-            const resposta = await api.get("/itens/pesquisar", { params: { termo } });
-            const disponiveis = extrairLista(resposta.data).filter(disponivel);
+            const resposta = await api.get("/itens/pesquisar", {
+                params: { termo },
+            });
+
+            const disponiveis = extrairLista(resposta.data)
+                .filter(disponivel);
+
+            setResultados(disponiveis);
 
             if (disponiveis.length === 0) {
                 setErro("Nenhuma peça disponível encontrada para esse termo.");
                 return;
             }
 
-            const escolhida =
-                disponiveis.find(
-                    (peca) => peca.codigoInterno?.toLowerCase() === termo.toLowerCase(),
-                ) || disponiveis[0];
+            const exatas = disponiveis.filter(
+                (peca) =>
+                    String(peca.codigoInterno ?? "")
+                        .trim()
+                        .toLowerCase() === termo.toLowerCase(),
+            );
 
-            incluir(escolhida);
+            if (exatas.length === 1) {
+                incluir(exatas[0]);
+                return;
+            }
+            if (disponiveis.length === 1) {
+                incluir(disponiveis[0]);
+                return;
+            }
+            setErro(
+                "Há mais de uma peça correspondente. Selecione a desejada na lista de sugestões.",
+            );
         } catch (error) {
             console.error("Erro ao buscar peça para assimilar:", error);
+
             setErro(
-                error?.response?.data?.message || "Não foi possível procurar a peça informada.",
+                error?.response?.data?.message ||
+                "Não foi possível procurar a peça informada.",
             );
         }
     };
@@ -121,8 +160,17 @@ function AssimilarPecasForm({ itens = [], idsExcluidos = [], onAdicionar, onRemo
                         placeholder="Digite a peça a assimilar"
                         onChange={(event) => setBusca(event.target.value)}
                         onKeyDown={(event) => {
-                            if (event.key === "Enter") {
-                                event.preventDefault();
+                            if (
+                                event.key !== "Enter" ||
+                                event.nativeEvent.isComposing ||
+                                event.ctrlKey
+                            ) {
+                                return;
+                            }
+                            event.preventDefault();
+                            event.stopPropagation();
+
+                            if (!event.repeat) {
                                 adicionar();
                             }
                         }}

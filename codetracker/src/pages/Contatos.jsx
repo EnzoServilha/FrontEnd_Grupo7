@@ -44,10 +44,10 @@ const nomesUnicos = (lista) =>
   [...new Set(lista)].sort((a, b) => a.localeCompare(b, "pt-BR"));
 
 const formatarLocalizacao = (endereco) => {
-  if (!endereco) return "Não informada";
+  if (!endereco) return "(Não informada)";
 
   const uf = endereco.uf || "--";
-  const cidade = endereco.cidade || "Não informada";
+  const cidade = endereco.cidade || "(Não informada)";
 
   return `${uf} - ${cidade}`;
 };
@@ -62,22 +62,22 @@ const extrairNomes = (lista) => {
 
 const normalizarFornecedor = (fornecedor) => ({
   id: fornecedor.id,
-  empresa: fornecedor.nomeEmpresa || "Não informado",
-  contato: fornecedor.nomeContato || "Não informado",
+  empresa: fornecedor.nomeEmpresa || "(Não informado)",
+  contato: fornecedor.nomeContato || "(Não informado)",
   localizacao: formatarLocalizacao(fornecedor.endereco),
-  telefone: fornecedor.telefone || "Não informado",
-  email: fornecedor.email || "Não informado",
+  telefone: fornecedor.telefone || "(Não informado)",
+  email: fornecedor.email || "(Não informado)",
   categorias: extrairNomes(fornecedor.categoria),
   fabricantes: extrairNomes(fornecedor.marcas),
 });
 
 const normalizarCliente = (cliente) => ({
   id: cliente.id,
-  empresa: cliente.nomeEmpresa || "Não informado",
-  contato: cliente.nomeContato || "Não informado",
+  empresa: cliente.nomeEmpresa || "(Não informado)",
+  contato: cliente.nomeContato || "(Não informado)",
   localizacao: formatarLocalizacao(cliente.endereco),
-  telefone: cliente.telefone || "Não informado",
-  email: cliente.email || "Não informado",
+  telefone: cliente.telefone || "(Não informado)",
+  email: cliente.email || "(Não informado)",
   categorias: [],
   fabricantes: [],
 });

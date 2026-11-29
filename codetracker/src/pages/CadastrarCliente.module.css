@@ -35,14 +35,6 @@
   padding: 4px 0 0;
 }
 
-.progressWrapper span {
-  margin-top: 0;
-}
-
-.progressWrapper>div>div>div:not(:first-child) {
-  width: 32px;
-}
-
 .form {
   width: 100%;
 }
@@ -72,6 +64,19 @@
   grid-template-columns: repeat(2, 168px);
   justify-content: center;
   column-gap: 100px;
+}
+
+.requiredField {
+  position: relative;
+}
+
+.requiredField::before {
+  position: absolute;
+  top: 0;
+  left: -5px;
+  color: #dc2626;
+  content: "*";
+  font-size: 10px;
 }
 
 .column {
@@ -228,6 +233,57 @@
   border-color: #d5deea;
   box-shadow: none;
   cursor: not-allowed;
+}
+
+/* Acomoda mensagens de erro sem sobrepor campos e botões */
+.card.validationCard {
+  height: auto;
+}
+
+.cepField {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.cepButton {
+  align-self: flex-start;
+  padding: 3px 0;
+  color: #0056cb;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.cepButton:disabled {
+  color: #64748b;
+  text-decoration: none;
+  cursor: default;
+}
+
+.cepButton:focus-visible {
+  outline: 2px solid #0056cb;
+  outline-offset: 3px;
+}
+
+.cepError {
+  margin: 0;
+  color: #b4232b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.formFields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .helpAction {

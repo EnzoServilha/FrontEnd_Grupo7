@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Header from "../components/Header";
+import Button from "../components/Button";
 import { api } from "../provider/api";
+import { calcularKpisNoIntervalo, criarIntervaloMensal, validarIntervalo } from "../provider/dashboard";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -25,8 +27,13 @@ ChartJS.register(
 const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
 // O gráfico mostra o ano inteiro (Jan a Dez), sem depender do período.
-// Só as KPIs de cotações usam o último período.
+// Sem filtro, as KPIs de cotações usam o último período.
 const ANO_GRAFICO = new Date().getFullYear();
+const FILTROS_RAPIDOS = [
+  { meses: 1, rotulo: "Este mês" },
+  { meses: 3, rotulo: "Últimos 3 meses" },
+  { meses: 6, rotulo: "Últimos 6 meses" },
+];
 
 function formatPercent(valor) {
   const numero = Number(valor ?? 0);
@@ -72,35 +79,31 @@ function Dashboard() {
   const [dadosDashboard, setDadosDashboard] = useState(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
+  const [cotacoes, setCotacoes] = useState({});
+  const [carregandoKpis, setCarregandoKpis] = useState(true);
+  const [erroKpis, setErroKpis] = useState("");
+  const [inicio, setInicio] = useState("");
+  const [fim, setFim] = useState("");
+  const [erroFiltro, setErroFiltro] = useState("");
+  const [intervalo, setIntervalo] = useState(null);
 
   useEffect(() => {
+    let cancelado = false;
     async function carregarDadosDashboard() {
       try {
         setCarregando(true);
         setErro("");
 
-        // Sem período aberto/cadastrado, as KPIs ficam zeradas, mas o gráfico continua funcionando
-        const periodoId = await api
-          .get("/periodos/ultimo")
-          .then((resposta) => resposta?.data?.id ?? null)
-          .catch(() => null);
+        const { data: mensal } = await api.get("/movimentacoes/dados-mensais", {
+          params: { ano: ANO_GRAFICO },
+        });
 
-        const [cotacoes, mensal] = await Promise.all([
-          periodoId
-            ? api
-              .get(`/movimentacoes/${periodoId}/status-cotacoes`)
-              .then((resposta) => resposta?.data ?? {})
-            : Promise.resolve({}),
-          api
-            .get("/movimentacoes/dados-mensais", { params: { ano: ANO_GRAFICO } })
-            .then((resposta) => resposta?.data ?? []),
-        ]);
-
+        if (cancelado) return;
         setDadosDashboard({
-          cotacoes,
           mensal: montarDadosMensais(Array.isArray(mensal) ? mensal : []),
         });
       } catch (error) {
+        if (cancelado) return;
         const mensagem =
           error?.response?.data?.message ||
           error?.response?.data?.error ||
@@ -109,12 +112,82 @@ function Dashboard() {
         setErro(mensagem);
         setDadosDashboard(null);
       } finally {
-        setCarregando(false);
+        if (!cancelado) setCarregando(false);
       }
     }
 
     carregarDadosDashboard();
+    return () => { cancelado = true; };
   }, []);
+
+  useEffect(() => {
+    let cancelado = false;
+    async function carregarKpis() {
+      try {
+        setCarregandoKpis(true);
+        setErroKpis("");
+        let resultado;
+        if (intervalo) {
+          const [respostaCotacoes, respostaSaidas] = await Promise.all([
+            api.get("/movimentacoes/tipo/COTACAO"),
+            api.get("/movimentacoes/tipo/SAIDA"),
+          ]);
+          resultado = calcularKpisNoIntervalo(
+            respostaCotacoes.data, respostaSaidas.data, intervalo.inicio, intervalo.fim,
+          );
+        } else {
+          let periodoId;
+          try {
+            const resposta = await api.get("/periodos/ultimo");
+            periodoId = resposta.data?.id;
+          } catch (error) {
+            if (error.response?.status !== 404) throw error;
+          }
+          resultado = periodoId
+            ? (await api.get(`/movimentacoes/${periodoId}/status-cotacoes`)).data
+            : {};
+        }
+        if (!cancelado) setCotacoes(resultado);
+      } catch (error) {
+        if (!cancelado) {
+          setErroKpis(
+            error.response?.data?.message || error.message ||
+            "Não foi possível carregar as KPIs.",
+          );
+        }
+      } finally {
+        if (!cancelado) setCarregandoKpis(false);
+      }
+    }
+    carregarKpis();
+    return () => { cancelado = true; };
+  }, [intervalo]);
+
+  function aplicarFiltro(event) {
+    event.preventDefault();
+    const mensagem = validarIntervalo(inicio, fim);
+    setErroFiltro(mensagem);
+    if (mensagem) return;
+    setCarregandoKpis(true);
+    setIntervalo({ inicio, fim });
+  }
+
+  function limparFiltro() {
+    setInicio("");
+    setFim("");
+    setErroFiltro("");
+    if (intervalo) setCarregandoKpis(true);
+    setIntervalo(null);
+  }
+
+  function aplicarFiltroRapido(meses) {
+    const novoIntervalo = criarIntervaloMensal(meses);
+    setInicio(novoIntervalo.inicio);
+    setFim(novoIntervalo.fim);
+    setErroFiltro("");
+    setCarregandoKpis(true);
+    setIntervalo({ ...novoIntervalo, meses });
+  }
 
   const chartData = useMemo(() => {
     const dadosMensais = dadosDashboard?.mensal ?? montarDadosMensais();
@@ -198,28 +271,61 @@ function Dashboard() {
     },
   }), [chartData]);
 
-  const cotacoes = dadosDashboard?.cotacoes ?? {};
+  const kpisIndisponiveis = carregandoKpis || Boolean(erroKpis);
 
   return (
     <div className={styles.dashboardContainer}>
       <Header />
       <div className={styles.dashboardWrapper}>
+        <form className={styles.filtro} onSubmit={aplicarFiltro} noValidate>
+          <div className={styles.filtroTitulo}>
+            <h1>Filtrar KPIs por data e horário</h1>
+            <p id="descricao-filtro">Data de criação das cotações, no horário local. O gráfico anual não é alterado.</p>
+          </div>
+          <div className={styles.filtroCampos}>
+            <label htmlFor="kpi-inicio">
+              Data e hora inicial
+              <input id="kpi-inicio" type="datetime-local" value={inicio}
+                onChange={(event) => setInicio(event.target.value)}
+                aria-describedby="descricao-filtro erro-filtro" aria-invalid={Boolean(erroFiltro)} />
+            </label>
+            <label htmlFor="kpi-fim">
+              Data e hora final
+              <input id="kpi-fim" type="datetime-local" value={fim}
+                onChange={(event) => setFim(event.target.value)}
+                aria-describedby="descricao-filtro erro-filtro" aria-invalid={Boolean(erroFiltro)} />
+            </label>
+            <div className={styles.filtrosRapidos} role="group" aria-label="Filtros rápidos das KPIs">
+              {FILTROS_RAPIDOS.map(({ meses, rotulo }) => (
+                <button key={meses} type="button" className={styles.filtroRapido}
+                  aria-pressed={intervalo?.meses === meses && intervalo.inicio === inicio && intervalo.fim === fim}
+                  onClick={() => aplicarFiltroRapido(meses)}>
+                  {rotulo}
+                </button>
+              ))}
+            </div>
+            <Button type="submit">Aplicar filtro</Button>
+            <Button estilo="editar" onClick={limparFiltro}>Limpar filtro</Button>
+          </div>
+          <p id="erro-filtro" className={styles.erroFiltro} role="alert">{erroFiltro}</p>
+        </form>
+        {erroKpis && <div className={styles.cardError} role="alert">{erroKpis}</div>}
         {erro ? (
           <div className={styles.cardError}>{erro}</div>
         ) : (
           <>
-            <div className={styles.cardsGrid}>
+            <div className={styles.cardsGrid} aria-busy={carregandoKpis}>
               <div className={`${styles.card} ${styles.blueBorder}`}>
                 <div className={styles.cardHeader}>
                   <span className={styles.cardTitle}>Cotações que viraram Pedidos</span>
                 </div>
                 <div className={styles.cardBody}>
                   <h2 className={styles.cardValue}>
-                    {carregando ? "--" : formatPercent(cotacoes.porcentagemViraramPedidos)}
+                    {kpisIndisponiveis ? "--" : formatPercent(cotacoes.porcentagemViraramPedidos)}
                   </h2>
                   <span className={styles.cardBadge}>
-                    {carregando
-                      ? "0 / 0"
+                    {kpisIndisponiveis
+                      ? "--"
                       : formataBadge(
                         cotacoes.totalCotacoesViraramPedidos,
                         cotacoes.totalCotacoes,
@@ -234,11 +340,11 @@ function Dashboard() {
                 </div>
                 <div className={styles.cardBody}>
                   <h2 className={styles.cardValue}>
-                    {carregando ? "--" : formatPercent(cotacoes.porcentagemConcluidasTotalmente)}
+                    {kpisIndisponiveis ? "--" : formatPercent(cotacoes.porcentagemConcluidasTotalmente)}
                   </h2>
                   <span className={styles.cardBadge}>
-                    {carregando
-                      ? "0 / 0"
+                    {kpisIndisponiveis
+                      ? "--"
                       : formataBadge(
                         cotacoes.totalCotacoesConcluidasTotalmente,
                         cotacoes.totalCotacoes,
@@ -253,11 +359,11 @@ function Dashboard() {
                 </div>
                 <div className={styles.cardBody}>
                   <h2 className={styles.cardValue}>
-                    {carregando ? "--" : formatPercent(cotacoes.porcentagemConcluidasParcial)}
+                    {kpisIndisponiveis ? "--" : formatPercent(cotacoes.porcentagemConcluidasParcial)}
                   </h2>
                   <span className={styles.cardBadge}>
-                    {carregando
-                      ? "0 / 0"
+                    {kpisIndisponiveis
+                      ? "--"
                       : formataBadge(
                         cotacoes.totalCotacoesConcluidasParcial,
                         cotacoes.totalCotacoes,

@@ -4,8 +4,13 @@ import { api } from "../provider/api";
 import Button from "../components/Button";
 import Input from "../components/Input";
 import Logo from "../components/Logo";
-import ProgressoCadastro from "../components/ProgressoCadastro";
 import styles from "./CadastrarPedido.module.css";
+import ProgressoCadastro from "../components/ProgressoCadastro";
+import { tratarTecladoFormulario } from "../utils/formulario";
+import {
+  mascaraDinheiro,
+  dinheiroParaInput,
+} from "../utils/masks";
 import HelpButton from "../helpfeat/HelpButton";
 
 // Aceita array, Page do Spring ({ content }), DTO de cliente ({ conteudo })
@@ -120,10 +125,18 @@ const ROTULO_TIPO = { ENTRADA: "Compra", SAIDA: "Venda", COTACAO: "Cotação" };
 // /itens é paginado: pede uma página grande para o catálogo caber inteiro
 const PARAMS_CATALOGO = { page: 0, size: 2000, sort: "codigoInterno,asc" };
 
-// Aceita "12,5" e "12.5". Vazio vale 0; texto inválido vira NaN.
 const lerNumero = (valor) => {
-  const texto = String(valor ?? "").trim().replace(",", ".");
-  return texto === "" ? 0 : Number(texto);
+  if (typeof valor === "number") return valor;
+
+  const texto = String(valor ?? "").trim();
+
+  if (!texto) return 0;
+
+  const normalizado = texto.includes(",")
+    ? texto.replace(/\./g, "").replace(",", ".")
+    : texto;
+
+  return Number(normalizado);
 };
 
 const nomeCliente = (cliente) =>
@@ -341,7 +354,9 @@ function interpretarConflitoVenda(mensagemBack, itens) {
  * selecionado:  { id, nome, contato } | null
  * onSelecionar: (contato | null) => void
  */
-function BuscaContato({ id, rotulo, tipo, selecionado, onSelecionar, placeholder }) {
+function BuscaContato({
+  id, rotulo, tipo, selecionado, onSelecionar, placeholder, erro = "",  onLimparErro,
+}) {
   const [busca, setBusca] = useState(selecionado?.nome ?? "");
   const [sugestoes, setSugestoes] = useState([]);
   const [aberto, setAberto] = useState(false);
@@ -425,19 +440,34 @@ function BuscaContato({ id, rotulo, tipo, selecionado, onSelecionar, placeholder
           id={id}
           type="text"
           className={styles.contatoInput}
+          aria-invalid={erro ? true : undefined}
+          aria-describedby={erro ? `${id}-erro` : undefined}
           autoComplete="off"
           value={busca}
           placeholder={placeholder}
           onChange={(event) => {
-            setBusca(event.target.value);
+            const valor = event.target.value;
+
+            setBusca(valor);
             onSelecionar(null);
             setAberto(true);
+
+            if (!valor.trim()) {
+              onLimparErro?.();
+            }
           }}
           onFocus={() => setAberto(true)}
           onBlur={() => setAberto(false)}
-          // Enter dentro do <form> enviaria o pedido sem querer
           onKeyDown={(event) => {
-            if (event.key === "Enter") event.preventDefault();
+            if (
+              event.key !== "Enter" ||
+              event.nativeEvent.isComposing ||
+              event.ctrlKey
+            ) {
+              return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
           }}
         />
 
@@ -469,8 +499,51 @@ function BuscaContato({ id, rotulo, tipo, selecionado, onSelecionar, placeholder
           </div>
         )}
       </div>
+      {erro && (
+        <small
+          id={`${id}-erro`}
+          className={styles.fieldError}
+        >
+          {erro}
+        </small>
+      )}
     </label>
   );
+}
+
+function validarCamposItem(pesquisa, quantidade, precoUnitario) {
+  const erros = {};
+
+  const termo = String(pesquisa ?? "").trim();
+  const qtdTexto = String(quantidade ?? "").trim();
+  const precoTexto = String(precoUnitario ?? "").trim();
+
+  if (!termo) {
+    erros.peca = "Informe a peça que deseja adicionar.";
+  }
+
+  const qtd = Number(qtdTexto);
+
+  if (
+    !/^\d+$/.test(qtdTexto) ||
+    !Number.isSafeInteger(qtd) ||
+    qtd <= 0
+  ) {
+    erros.quantidade = "Informe uma quantidade inteira maior que zero.";
+  }
+
+  const preco = lerNumero(precoTexto);
+
+  if (
+    !precoTexto ||
+    !Number.isFinite(preco) ||
+    preco < 0
+  ) {
+    erros.precoUnitario =
+      "Informe um preço maior ou igual a zero, com até duas casas decimais.";
+  }
+
+  return erros;
 }
 
 function CadastrarPedido() {
@@ -502,6 +575,9 @@ function CadastrarPedido() {
   const [bloqueado, setBloqueado] = useState(false);
   const [carregandoItens, setCarregandoItens] = useState(true);
   const [salvando, setSalvando] = useState(false);
+  const [errosCampos, setErrosCampos] = useState({});
+  const [focoErro, setFocoErro] = useState(null);
+  const [errosItem, setErrosItem] = useState({});
   const [erro, setErro] = useState("");
   // Peça que o back recusou por falta de estoque: { itemId, disponivel } | null
   const [conflitoEstoque, setConflitoEstoque] = useState(null);
@@ -520,6 +596,12 @@ function CadastrarPedido() {
   const exigeFornecedor = tipoPedido === "ENTRADA"; // compra (cadastro ou edição)
   const mostraCliente = tipoPedido === "COTACAO" || tipoPedido === "SAIDA";
   const mostraFornecedor = tipoPedido === "ENTRADA";
+
+  useEffect(() => {
+    if (!focoErro) return;
+
+    document.getElementById(focoErro.id)?.focus();
+  }, [focoErro, etapa]);
 
   useEffect(() => {
     const carregarDados = async () => {
@@ -683,12 +765,13 @@ function CadastrarPedido() {
     const qtd = lerNumero(quantidade);
     const preco = lerMoeda(precoUnitario);
 
-    if (!termo) {
-      setErro("Informe o código interno da peça.");
       return;
     }
 
+    const termo = pesquisaPeca.trim();
     const termoMinusculo = termo.toLowerCase();
+    const qtd = lerNumero(quantidade);
+    const preco = lerNumero(precoUnitario);
 
     // Primeiro o código exato (ou ID); se não houver, aceita um único resultado parcial
     let itemSelecionado = itensDisponiveis.find((item) => {
@@ -704,9 +787,10 @@ function CadastrarPedido() {
     }
 
     if (!itemSelecionado) {
-      setErro("Peça não encontrada. Verifique o código interno ou ID informado.");
-      return;
-    }
+      setErrosItem((atuais) => ({
+        ...atuais,
+        peca: "Peça não encontrada. Confira o código informado.",
+      }));
 
     if (!Number.isInteger(qtd) || qtd <= 0) {
       setErro("Informe uma quantidade inteira maior que zero.");
@@ -754,6 +838,7 @@ function CadastrarPedido() {
     setPesquisaPeca("");
     setQuantidade("");
     setPrecoUnitario("");
+    setErrosItem({});
   };
 
   const removerItem = (itemId) => {
@@ -789,12 +874,20 @@ function CadastrarPedido() {
     periodoId,
   });
 
-  const validarFormulario = () => {
-    if (exigeCliente && !clienteSelecionado) {
-      return "Selecione o cliente da cotação na lista de resultados da busca.";
+  const validarFormulario = (
+    dados = formulario,
+    cliente = clienteSelecionado,
+    fornecedor = fornecedorSelecionado,
+  ) => {
+    const erros = {};
+
+    if (exigeCliente && !cliente?.id) {
+      erros.cliente =
+        "Selecione o cliente na lista de resultados da busca.";
     }
-    if (exigeFornecedor && !fornecedorSelecionado) {
-      return "Selecione o fornecedor da compra na lista de resultados da busca.";
+    if (exigeFornecedor && !fornecedor?.id) {
+      erros.fornecedor =
+        "Selecione o fornecedor na lista de resultados da busca.";
     }
 
     const imposto = lerMoeda(formulario.precoImposto);
@@ -980,10 +1073,29 @@ function CadastrarPedido() {
       return;
     }
 
-    const erroFormulario = validarFormulario();
-    if (erroFormulario) {
-      setErro(erroFormulario);
+    setErro("");
+
+    const encontrados = validarFormulario();
+    setErrosCampos(encontrados);
+
+    if (Object.keys(encontrados).length > 0) {
+      const campos = [
+        ["cliente", "cliente-pedido"],
+        ["fornecedor", "fornecedor-pedido"],
+        ["precoImposto", "preco-imposto"],
+        ["precoFrete", "preco-frete"],
+      ];
+
+      const primeiro = campos.find(
+        ([campo]) => encontrados[campo],
+      );
+
       setEtapa(1);
+
+      if (primeiro) {
+        setFocoErro({ id: primeiro[1] });
+      }
+
       return;
     }
 
@@ -993,6 +1105,8 @@ function CadastrarPedido() {
           ? "A venda precisa ter pelo menos uma peça."
           : "Adicione pelo menos uma peça ao pedido antes de cadastrar.",
       );
+      setEtapa(2);
+      setFocoErro({ id: "pesquisa-peca-pedido" });
       return;
     }
 
@@ -1085,10 +1199,18 @@ function CadastrarPedido() {
           <ProgressoCadastro
             passos={passos}
             lineColor={etapa === 2 ? "#60a5fa" : "#e2e8f0"}
+            etapaAtual={etapa}
+            onEtapaChange={setEtapa}
+            desabilitado={salvando}
           />
         </div>
 
-        <form className={styles.form} onSubmit={cadastrarPedido}>
+        <form
+          className={styles.form}
+          onSubmit={cadastrarPedido}
+          onKeyDown={tratarTecladoFormulario}
+          noValidate
+        >
           <section
             className={`${styles.card} ${etapa === 2 ? styles.cardPedido : ""}`}
             aria-labelledby={etapa === 1 ? "titulo-informacoes" : "titulo-pecas"}
@@ -1133,14 +1255,18 @@ function CadastrarPedido() {
 
                     {mostraCliente &&
                       (exigeCliente ? (
-                        <BuscaContato
-                          id="cliente-pedido"
-                          rotulo="Cliente:"
-                          tipo="cliente"
-                          selecionado={clienteSelecionado}
-                          onSelecionar={setClienteSelecionado}
-                          placeholder="Busque pelo nome da empresa ou do contato"
-                        />
+                        <div className={styles.requiredField}>
+                          <BuscaContato
+                            id="cliente-pedido"
+                            rotulo="Cliente:"
+                            tipo="cliente"
+                            selecionado={clienteSelecionado}
+                            onSelecionar={selecionarCliente}
+                            onLimparErro={() => limparErroCampo("cliente")}
+                            placeholder="Busque pelo nome da empresa ou do contato"
+                            erro={errosCampos.cliente}
+                          />
+                        </div>
                       ) : (
                         // Na saída o cliente é o da cotação de origem e não muda
                         <div className={styles.readOnlyField}>
@@ -1150,19 +1276,23 @@ function CadastrarPedido() {
                       ))}
 
                     {mostraFornecedor && (
-                      <BuscaContato
-                        id="fornecedor-pedido"
-                        rotulo="Fornecedor:"
-                        tipo="fornecedor"
-                        selecionado={fornecedorSelecionado}
-                        onSelecionar={setFornecedorSelecionado}
-                        placeholder="Busque pelo nome da empresa ou do contato"
-                      />
+                      <div className={styles.requiredField}>
+                        <BuscaContato
+                          id="fornecedor-pedido"
+                          rotulo="Fornecedor (obrigatório):"
+                          tipo="fornecedor"
+                          selecionado={fornecedorSelecionado}
+                          onSelecionar={selecionarFornecedor}
+                          onLimparErro={() => limparErroCampo("fornecedor")}
+                          placeholder="Busque pelo nome da empresa ou do contato"
+                          erro={errosCampos.fornecedor}
+                        />
+                      </div>
                     )}
 
                     <Input
                       id="numero-nota-fiscal"
-                      label="N° Nota Fiscal:"
+                      label="Nº Nota Fiscal:"
                       value={formulario.numeroNotaFiscal}
                       onChange={atualizarCampo("numeroNotaFiscal", mascararNotaFiscal)}
                       placeholder="Somente números (até 9 dígitos)"
@@ -1438,6 +1568,23 @@ function CadastrarPedido() {
               </>
             )}
           </section>
+          <footer className={styles.footerActions}>
+            <Button
+              type="button"
+              estilo="editar"
+              onClick={() => navigate(-1)}
+              disabled={salvando}
+            >
+              Cancelar
+            </Button>
+
+            <Button
+              type="submit"
+              disabled={bloqueado || carregandoItens || salvando}
+            >
+              {salvando ? "Salvando..." : textoSubmit}
+            </Button>
+          </footer>
         </form>
       </main>
     </div>
