@@ -300,7 +300,7 @@ function CadastrarPeca() {
                   <div className={baseStyles.column}>
                     <Input
                       id="localizacao-peca"
-                      label="Localização:"
+                      label="Localização no estoque:"
                       value={formulario.localizacao}
                       onChange={atualizarCampo("localizacao")}
                       placeholder="Localização no estoque"

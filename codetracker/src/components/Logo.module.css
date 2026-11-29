@@ -8,3 +8,11 @@
 .title span {
   color: #0256cc;
 }
+
+.logoButton {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}

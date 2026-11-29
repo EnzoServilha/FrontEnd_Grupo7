@@ -421,12 +421,6 @@ function VerMaisPecas() {
     });
   };
 
-  const editarCodigoSelecionado = () => {
-    const codigo = codigos.find((item) => item.id === selCodigos[0]);
-    if (!codigo) return;
-    navigate("/associarCodigo", { state: { item: itemParaNavegacao, codigo } });
-  };
-
   // Abre o pedido (movimentação) ao qual o registro do histórico pertence
   const abrirPedido = (registro) => {
     if (!registro.movimentacaoId) return;
@@ -709,14 +703,6 @@ function VerMaisPecas() {
                   }
                 >
                   + Adicionar
-                </ButtonMenor>
-                <ButtonMenor
-                  icone="editar"
-                  estilo="editar"
-                  disabled={selCodigos.length !== 1}
-                  onClick={editarCodigoSelecionado}
-                >
-                  Editar
                 </ButtonMenor>
                 <ButtonMenor
                   icone="deletar"

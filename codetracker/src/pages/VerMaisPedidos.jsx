@@ -261,11 +261,9 @@ export default function VerMaisPedidos() {
     return `${tipo} #${movimentacao.id} - ${status}`;
   }, [movimentacao]);
 
-  // Editar: só entradas e cotações, e só enquanto estiverem pendentes (saídas nunca)
+  // Editar: só entradas pendentes. Cotações são imutáveis e saídas nunca são editadas.
   const podeEditar =
-    Boolean(movimentacao) &&
-    (ehEntrada(movimentacao) || ehCotacao(movimentacao)) &&
-    estaPendente(movimentacao);
+    Boolean(movimentacao) && ehEntrada(movimentacao) && estaPendente(movimentacao);
 
   const contato = normalizarTexto(
     movimentacao?.cliente?.nomeContato ?? movimentacao?.fornecedor?.nomeContato,
@@ -393,6 +391,12 @@ export default function VerMaisPedidos() {
               <div className={styles.infoRow}>
                 <span className={styles.label}>Contato:</span>
                 <span className={styles.value}>{contato}</span>
+              </div>
+              <div className={styles.infoRow}>
+                <span className={styles.label}>Observações:</span>
+                <span className={styles.value}>
+                  {normalizarTexto(movimentacao?.observacoes)}
+                </span>
               </div>
               <div className={styles.infoRow}>
                 <span className={styles.label}>Qtd. Itens:</span>

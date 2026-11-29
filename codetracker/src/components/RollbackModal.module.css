@@ -1,0 +1,63 @@
+.overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.5);
+    padding: 16px;
+}
+
+.modal {
+    width: 100%;
+    max-width: 440px;
+    background: #fff;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.titulo {
+    margin: 0 0 12px;
+    font-size: 1.25rem;
+    color: #b45309;
+}
+
+.mensagem {
+    margin: 0 0 24px;
+    line-height: 1.5;
+    color: #333;
+}
+
+.acoes {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.cancelar,
+.confirmar {
+    padding: 9px 18px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    cursor: pointer;
+    border: 1px solid transparent;
+}
+
+.cancelar {
+    background: #fff;
+    border-color: #ccc;
+    color: #333;
+}
+
+.confirmar {
+    background: #c62828;
+    color: #fff;
+}
+
+.cancelar:disabled,
+.confirmar:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

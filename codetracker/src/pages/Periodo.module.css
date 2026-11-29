@@ -437,3 +437,23 @@
 .periodLink:hover {
   color: #1e40af;
 }
+
+.rollbackButton {
+  padding: 9px 18px;
+  border-radius: 8px;
+  border: 1px solid #c62828;
+  background: #fff;
+  color: #c62828;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.rollbackButton:hover:not(:disabled) {
+  background: #c62828;
+  color: #fff;
+}
+
+.rollbackButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

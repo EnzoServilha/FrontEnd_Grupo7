@@ -1,0 +1,86 @@
+.container {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.subTabs {
+    display: flex;
+    gap: 8px;
+    border-bottom: 1px solid #ddd;
+}
+
+.subTabs button {
+    padding: 8px 16px;
+    border: none;
+    border-bottom: 3px solid transparent;
+    background: none;
+    font-size: 0.95rem;
+    cursor: pointer;
+    color: #555;
+}
+
+.activeSubTab {
+    color: #1d4ed8;
+    font-weight: 600;
+    border-bottom-color: #2563eb !important;
+}
+
+.aviso {
+    margin: 0;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: #fff8e1;
+    color: #8a6100;
+    font-size: 0.9rem;
+}
+
+.erro {
+    margin: 0;
+    color: #c62828;
+}
+
+.vazio {
+    color: #666;
+}
+
+.tableWrapper {
+    overflow-x: auto;
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+}
+
+.table th,
+.table td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid #eee;
+}
+
+.table th {
+    background: #f5f5f5;
+    font-weight: 600;
+}
+
+.reativarButton {
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid #2e7d32;
+    background: #fff;
+    color: #2e7d32;
+    cursor: pointer;
+}
+
+.reativarButton:hover:not(:disabled) {
+    background: #2e7d32;
+    color: #fff;
+}
+
+.reativarButton:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

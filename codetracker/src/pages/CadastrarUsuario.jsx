@@ -12,7 +12,7 @@ import styles from "./CadastrarUsuario.module.css";
 
 // ids conforme o INSERT da tabela permissao
 const PERMISSOES = [
-    { id: 2, rotulo: "Usuário" },
+    { id: 2, rotulo: "Usuário Comum" },
     { id: 1, rotulo: "Administrador" },
 ];
 

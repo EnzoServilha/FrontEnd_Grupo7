@@ -30,6 +30,9 @@
   color: #1e293b;
   cursor: pointer;
   white-space: nowrap;
+  border: 0;
+  background: transparent;
+  padding: 0;
 }
 
 .headerLogo span {
@@ -189,4 +192,16 @@
   .userName {
     display: none;
   }
+}
+
+.logoutButton {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.logoutLabel {
+  font-size: 14px;
+  font-weight: 600;
 }

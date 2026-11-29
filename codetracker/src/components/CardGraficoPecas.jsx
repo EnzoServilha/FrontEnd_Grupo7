@@ -103,7 +103,7 @@ function CardGraficoPecas({
       </div>
 
       <div className={styles.chartWrapper}>
-        <h4>Variação de Preços por Compra</h4>
+        <h4>Variação do preço unitário por compra</h4>
         <div className={styles.chartContainer}>
           <Line data={data} options={options} />
         </div>
