@@ -63,18 +63,40 @@ export function mascaraCnpj(valor) {
   if (documento.length > 2) {
     resultado += `.${documento.slice(2, 5)}`;
   }
-
   if (documento.length > 5) {
     resultado += `.${documento.slice(5, 8)}`;
   }
-
   if (documento.length > 8) {
     resultado += `/${documento.slice(8, 12)}`;
   }
-
   if (documento.length > 12) {
     resultado += `-${documento.slice(12, 14)}`;
   }
 
   return resultado;
+}
+
+export function mascaraDinheiro(valor) {
+  const digitos = String(valor ?? "").replace(/\D/g, "");
+
+  if (!digitos) return "";
+
+  const centavos = digitos
+    .replace(/^0+/, "")
+    .padStart(3, "0");
+
+  const inteiro = centavos
+    .slice(0, -2)
+    .replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
+  return `${inteiro},${centavos.slice(-2)}`;
+}
+
+// Valores do backend já estão em reais, não em centavos.
+export function dinheiroParaInput(valor) {
+  if (valor === null || valor === undefined || valor === "") {
+    return "";
+  }
+
+  return mascaraDinheiro(Number(valor).toFixed(2));
 }

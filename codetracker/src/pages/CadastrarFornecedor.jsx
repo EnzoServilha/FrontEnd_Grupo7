@@ -137,6 +137,7 @@ function CampoTags({
               adicionar();
             }
           }}
+          maxLength={100}
         />
 
         {mostrarSugestoes && (
@@ -710,6 +711,7 @@ function CadastrarFornecedor() {
                           value={formulario.nome}
                           onChange={atualizarCampo("nome")}
                           placeholder="Digite o nome do fornecedor"
+                          maxLength={100}
                           erro={erros.nome}
                         />
                       </div>
@@ -719,6 +721,7 @@ function CadastrarFornecedor() {
                         value={formulario.nomeContato}
                         onChange={atualizarCampo("nomeContato")}
                         placeholder="Digite o contato do fornecedor"
+                        maxLength={100}
                       />
                       <div className={styles.requiredField}>
                         <Input
@@ -741,6 +744,7 @@ function CadastrarFornecedor() {
                           value={formulario.razaoSocial}
                           onChange={atualizarCampo("razaoSocial")}
                           placeholder="Digite a razão social do fornecedor"
+                          maxLength={150}
                         />
                       </label>
                     </div>
@@ -762,6 +766,7 @@ function CadastrarFornecedor() {
                         value={formulario.email}
                         onChange={atualizarCampo("email")}
                         placeholder="Digite o email do fornecedor"
+                        maxLength={100}
                         erro={erros.email}
                       />
                       <label
@@ -874,6 +879,7 @@ function CadastrarFornecedor() {
                         value={formulario.cidade}
                         onChange={atualizarCampo("cidade")}
                         placeholder="Digite a cidade do fornecedor"
+                        maxLength={100}
                       />
                       <Input
                         id="bairro-fornecedor"
@@ -881,18 +887,18 @@ function CadastrarFornecedor() {
                         value={formulario.bairro}
                         onChange={atualizarCampo("bairro")}
                         placeholder="Digite o bairro do fornecedor"
+                        maxLength={100}
                       />
                     </div>
 
-                    <div
-                      className={`${baseStyles.column} ${baseStyles.addressRightColumn}`}
-                    >
+                    <div className={`${baseStyles.column} ${baseStyles.addressRightColumn}`}>
                       <Input
                         id="logradouro-fornecedor"
                         label="Logradouro:"
                         value={formulario.logradouro}
                         onChange={atualizarCampo("logradouro")}
                         placeholder="Digite o logradouro do fornecedor"
+                        maxLength={150}
                       />
                       <Input
                         id="numero-fornecedor"
@@ -900,6 +906,7 @@ function CadastrarFornecedor() {
                         value={formulario.numero}
                         onChange={atualizarCampo("numero")}
                         placeholder="Digite o número do fornecedor"
+                        maxLength={20}
                       />
                       <Input
                         id="complemento-fornecedor"
@@ -907,6 +914,7 @@ function CadastrarFornecedor() {
                         value={formulario.complemento}
                         onChange={atualizarCampo("complemento")}
                         placeholder="Digite o complemento do fornecedor"
+                        maxLength={100}
                       />
                     </div>
                   </div>

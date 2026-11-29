@@ -166,6 +166,7 @@ function CadastrarUsuario() {
                                     value={formulario.nome}
                                     onChange={(event) => atualizar("nome", event.target.value)}
                                     placeholder="Digite o nome completo"
+                                    maxLength={100}
                                 />
                                 {erros.nome && <small className={styles.erroCampo}>{erros.nome}</small>}
 
@@ -175,6 +176,7 @@ function CadastrarUsuario() {
                                     value={formulario.email}
                                     onChange={(event) => atualizar("email", event.target.value)}
                                     placeholder="Digite o e-mail de acesso"
+                                    maxLength={100}
                                 />
                                 {erros.email && <small className={styles.erroCampo}>{erros.email}</small>}
                             </div>

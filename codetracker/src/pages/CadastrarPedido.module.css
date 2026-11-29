@@ -2,7 +2,8 @@
   min-height: 100vh;
   background: #eef2f6;
   color: #0f172a;
-  font-family: "Segoe UI", Tahoma, sans-serif;
+  font-family: sans-serif;
+  /* font-family: "Segoe UI", Tahoma, sans-serif; */
 }
 
 .header {
@@ -42,16 +43,21 @@
 
 .form {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
 }
 
 .card {
+  position: relative;
+  box-sizing: border-box;
   width: min(100%, 980px);
   background: #f8f9fb;
   border: 1px solid #dfe4ea;
   border-radius: 8px;
   box-shadow: 0 1px 0 rgba(15, 23, 42, 0.04);
-  padding: 12px 28px 18px;
+  padding: 12px 28px 70px;
   min-height: 255px;
 }
 
@@ -72,6 +78,19 @@
   grid-template-columns: repeat(2, minmax(260px, 1fr));
   gap: 28px 52px;
   padding: 0 18px;
+}
+
+.requiredField {
+  position: relative;
+}
+
+.requiredField::before {
+  position: absolute;
+  top: 0;
+  left: -5px;
+  color: #dc2626;
+  content: "*";
+  font-size: 10px;
 }
 
 .column,
@@ -158,10 +177,27 @@
   resize: vertical;
 }
 
+.cardActionsRight,
+.cardActionsLeft {
+  position: absolute;
+  bottom: 14px;
+}
+
 .cardActionsRight {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 18px;
+  right: 16px;
+}
+
+.cardActionsLeft {
+  left: 16px;
+}
+
+.cardActionsRight > button,
+.cardActionsLeft > button,
+.footerActions > button {
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 4px;
+  font-size: 14px;
 }
 
 .inventoryGrid {
@@ -232,6 +268,18 @@
   width: 100%;
 }
 
+.fieldError {
+  display: block;
+  color: #b4232b;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.searchField input[aria-invalid="true"] {
+  border-color: #b4232b;
+}
+
 .addButton {
   display: flex;
   justify-content: center;
@@ -275,14 +323,31 @@
 
 .footerActions {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
-  margin-top: 18px;
+  flex-wrap: wrap;
+  gap: 18px;
+  width: 100%;
+  margin-top: 14px;
 }
 
 .footerRight {
   display: flex;
   gap: 16px;
+}
+
+.fieldError {
+  display: block;
+  color: #b4232b;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.contatoInput[aria-invalid="true"],
+.contatoInput[aria-invalid="true"]:focus {
+  border-color: #b4232b;
+  box-shadow: 0 0 0 2px rgb(180 35 43 / 12%);
 }
 
 .helpAction {

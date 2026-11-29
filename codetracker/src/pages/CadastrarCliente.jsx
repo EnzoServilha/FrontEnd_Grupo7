@@ -588,6 +588,7 @@ function CadastrarCliente() {
                         value={formulario.nomeContato}
                         onChange={atualizarCampo("nomeContato")}
                         placeholder="Digite o nome do contato do cliente"
+                        maxLength={150}
                         erro={erros.nomeContato}
                       />
                     </div>
@@ -654,6 +655,7 @@ function CadastrarCliente() {
                         value={formulario.cidade}
                         onChange={atualizarCampo("cidade")}
                         placeholder="Digite a cidade do cliente"
+                        maxLength={100}
                       />
                       <Input
                         id="bairro-cliente"
@@ -662,6 +664,7 @@ function CadastrarCliente() {
                         onChange={atualizarCampo("bairro")}
                         placeholder="Digite o bairro do cliente"
                         erro={erros.bairro}
+                        maxLength={100}
                       />
                     </div>
 
@@ -672,6 +675,7 @@ function CadastrarCliente() {
                         value={formulario.logradouro}
                         onChange={atualizarCampo("logradouro")}
                         placeholder="Digite o logradouro do cliente"
+                        maxLength={150}
                         erro={erros.logradouro}
                       />
                       <Input
@@ -680,6 +684,7 @@ function CadastrarCliente() {
                         value={formulario.numero}
                         onChange={atualizarCampo("numero")}
                         placeholder="Digite o número do cliente"
+                        maxLength={20}
                         erro={erros.numero}
                       />
                       <Input
@@ -688,6 +693,7 @@ function CadastrarCliente() {
                         value={formulario.complemento}
                         onChange={atualizarCampo("complemento")}
                         placeholder="Digite o complemento do cliente"
+                        maxLength={100}
                         erro={erros.complemento}
                       />
                     </div>

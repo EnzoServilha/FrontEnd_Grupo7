@@ -44,10 +44,10 @@ const nomesUnicos = (lista) =>
   [...new Set(lista)].sort((a, b) => a.localeCompare(b, "pt-BR"));
 
 const formatarLocalizacao = (endereco) => {
-  if (!endereco) return "Não informada";
+  if (!endereco) return "(Não informada)";
 
   const uf = endereco.uf || "--";
-  const cidade = endereco.cidade || "Não informada";
+  const cidade = endereco.cidade || "(Não informada)";
 
   return `${uf} - ${cidade}`;
 };
