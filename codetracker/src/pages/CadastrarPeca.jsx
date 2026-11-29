@@ -90,16 +90,13 @@ function validarPeca(dados) {
     erros.codigoInterno =
       "O código interno deve ter até 50 caracteres.";
   }
-
   if (marca.length > 50) {
     erros.marca = "A marca deve ter até 50 caracteres.";
   }
-
   if (localizacao.length > 100) {
     erros.localizacao =
       "A localização deve ter até 100 caracteres.";
   }
-
   if (ano && !/^[1-9]\d{3}$/.test(ano)) {
     erros.ano =
       "Informe um ano com quatro dígitos ou deixe o campo vazio.";
@@ -231,7 +228,6 @@ function CadastrarPeca() {
       ...formulario,
       [campo]: valor,
     };
-
     setFormulario(proximoFormulario);
 
     setErros((atuais) => {

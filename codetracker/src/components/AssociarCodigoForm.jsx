@@ -251,6 +251,7 @@ function AssociarCodigoForm({
                             adicionar();
                         }
                     }}
+                    maxLength={255}
                 />
                 {!modoEdicao && (
                     <div className={styles.addButton}>

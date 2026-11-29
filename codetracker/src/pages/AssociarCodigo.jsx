@@ -161,7 +161,7 @@ function AssociarCodigo() {
             aria-labelledby="titulo-associar-codigo"
           >
             <h2 id="titulo-associar-codigo">
-              {item?.codigoInterno ? `Peça ${item.codigoInterno}` : "Peça não informada"}
+              {item?.codigoInterno ? `Peça: ${item.codigoInterno}` : "Peça não informada"}
             </h2>
 
             <AssociarCodigoForm
