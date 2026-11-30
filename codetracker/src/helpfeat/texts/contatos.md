@@ -5,7 +5,7 @@ Esta é a área de **Contatos**. Escolha a aba de acordo com o tipo de registro:
 
 ### Localizar um contato
 
-Use a busca e os filtros disponíveis na aba para encontrar a empresa ou a pessoa de contato. Clique no **nome da empresa** para abrir os detalhes. O botão **Editar** também abre os detalhes do contato selecionado.
+Use a busca e os filtros disponíveis na aba para encontrar a empresa ou a pessoa de contato. Em fornecedores, também é possível pesquisar por **fabricante** ou **categoria**. Clique no **nome da empresa** para abrir os detalhes. O botão **Editar** também abre os detalhes do contato selecionado.
 
 ### Adicionar um contato
 

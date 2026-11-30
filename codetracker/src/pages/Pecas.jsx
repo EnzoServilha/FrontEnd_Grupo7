@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../provider/api";
-import { solicitarEtiquetas } from "../provider/etiquetas";
+import { useFeedback } from "../components/FeedbackProvider";
+import {
+  MAX_ETIQUETAS_POR_LOTE,
+  solicitarEtiquetas,
+} from "../provider/etiquetas";
 import Button from "../components/Button";
 import DeleteModal from "../components/DeleteModal";
 import Filtro from "../components/Filtro";
@@ -13,6 +17,7 @@ import styles from "./Pecas.module.css";
 const camposBusca = [
   ["codigo", "Código interno/associado"],
   ["localizacao", "Localização"],
+  ["marca", "Marca"],
 ];
 
 const TAMANHO_CARGA = 1000;
@@ -119,6 +124,7 @@ async function buscarItens({ termo, campoBusca, filtros, ordenacao }) {
   if (!termo) return buscar({});
 
   if (campoBusca === "localizacao") return buscar({ localizacao: termo });
+  if (campoBusca === "marca") return buscar({ marca: termo });
 
   // Código interno OU associado: duas consultas, unidas por id
   const resultados = await Promise.allSettled([
@@ -176,9 +182,63 @@ const normalizarPeca = (item, quantidadeMovimentacao = null) => {
   };
 };
 
+const buscarPrecosMedios = (itemId, cache, showError) => {
+  if (!cache.has(itemId)) {
+    const requisicao = api
+      .get(`/itens/${itemId}/precos-medios`)
+      .then((resposta) => resposta.data)
+      .catch((error) => {
+        cache.delete(itemId);
+        console.error(`Erro ao carregar preços médios do item ${itemId}:`, error);
+        showError(
+          error?.response?.data?.message ||
+            "Não foi possível carregar o preço médio deste item.",
+        );
+        return null;
+      });
+    cache.set(itemId, requisicao);
+  }
+
+  return cache.get(itemId);
+};
+
+function PrecoMedioCelula({ itemId, value, campo, cache }) {
+  const { showError } = useFeedback();
+  const [preco, setPreco] = useState(value);
+
+  useEffect(() => {
+    if (value !== "---" || itemId == null) {
+      setPreco(value);
+      return undefined;
+    }
+
+    let cancelado = false;
+    setPreco("---");
+    buscarPrecosMedios(itemId, cache, showError).then((precos) => {
+      if (!cancelado) setPreco(precos?.[campo] ?? "---");
+    });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [itemId, value, campo, cache, showError]);
+
+  const numero = Number(preco);
+  if (preco === null || preco === undefined || preco === "---" || !Number.isFinite(numero)) {
+    return preco === "---" || preco == null ? "---" : String(preco);
+  }
+
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(numero);
+}
+
 function Pecas() {
+  const { showError, showSuccess } = useFeedback();
   const navigate = useNavigate();
   const [pecas, setPecas] = useState([]);
+  const [carregando, setCarregando] = useState(true);
   const [marcasDisponiveis, setMarcasDisponiveis] = useState([]);
   const [busca, setBusca] = useState("");
   const [buscaAplicada, setBuscaAplicada] = useState("");
@@ -190,10 +250,10 @@ function Pecas() {
   const [filtroAberto, setFiltroAberto] = useState(false);
   const [modalExcluirAberto, setModalExcluirAberto] = useState(false);
   const [solicitandoEtiqueta, setSolicitandoEtiqueta] = useState(false);
-  const [feedbackEtiqueta, setFeedbackEtiqueta] = useState(null);
   const [ordenacao, setOrdenacao] = useState(null); // { campo, direcao }
   // Guarda a quantidade por id para não refazer as N requisições a cada consulta
   const quantidadesRef = useRef(new Map());
+  const precosMediosRef = useRef(new Map());
 
   // const gerarEtiquetaSelecionados = async () => {
   //   if (selecionadas.length === 0) return;
@@ -210,6 +270,7 @@ function Pecas() {
     let cancelado = false;
 
     const carregarPecas = async () => {
+      setCarregando(true);
       try {
         const termo = buscaAplicada.trim();
         const semFiltro = !termo && !filtrosAtivos(filtros);
@@ -262,7 +323,12 @@ function Pecas() {
         }
       } catch (error) {
         console.error("Erro ao buscar itens:", error);
-        if (!cancelado) setPecas([]);
+        if (!cancelado) {
+          setPecas([]);
+          showError(error?.response?.data?.message || "Não foi possível carregar as peças.");
+        }
+      } finally {
+        if (!cancelado) setCarregando(false);
       }
     };
 
@@ -271,7 +337,7 @@ function Pecas() {
     return () => {
       cancelado = true;
     };
-  }, [ordenacao, buscaAplicada, campoBusca, filtros]);
+  }, [ordenacao, buscaAplicada, campoBusca, filtros, showError]);
 
   const ordenarNoBack = (campo, direcao) => setOrdenacao({ campo, direcao });
 
@@ -333,8 +399,13 @@ function Pecas() {
         itensAtuais.filter((peca) => !idsSelecionados.has(peca.id)),
       );
       setSelecionadas([]);
+      showSuccess("Peças desativadas com sucesso.");
     } catch (error) {
       console.error("Erro ao desativar peças:", error);
+      showError(
+        error?.response?.data?.message ||
+        "Não foi possível desativar as peças selecionadas.",
+      );
     } finally {
       setModalExcluirAberto(false);
     }
@@ -352,11 +423,22 @@ function Pecas() {
   const gerarEtiquetaSelecionados = async () => {
     if (selecionadas.length === 0 || solicitandoEtiqueta) return;
 
+    if (selecionadas.length > MAX_ETIQUETAS_POR_LOTE) {
+      showError(
+        `Selecione no máximo ${MAX_ETIQUETAS_POR_LOTE} peças para gerar etiquetas.`,
+      );
+      return;
+    }
+
     setSolicitandoEtiqueta(true);
-    setFeedbackEtiqueta(null);
 
     try {
-      setFeedbackEtiqueta(await solicitarEtiquetas(selecionadas));
+      const resultado = await solicitarEtiquetas(selecionadas);
+      if (resultado.tipo === "sucesso") showSuccess(resultado.mensagem);
+      else showError(resultado.mensagem);
+    } catch (error) {
+      console.error("Erro ao solicitar etiquetas:", error);
+      showError("Não foi possível solicitar as etiquetas. Tente novamente.");
     } finally {
       setSolicitandoEtiqueta(false);
     }
@@ -394,8 +476,18 @@ function Pecas() {
           {peca.quantidade.toLocaleString("pt-BR")} unidades
         </span>,
         peca.localizacao,
-        peca.precoCompra,
-        peca.precoVenda,
+        <PrecoMedioCelula
+          itemId={peca.id}
+          value={peca.precoCompra}
+          campo="precoMedioCompra"
+          cache={precosMediosRef.current}
+        />,
+        <PrecoMedioCelula
+          itemId={peca.id}
+          value={peca.precoVenda}
+          campo="precoMedioVenda"
+          cache={precosMediosRef.current}
+        />,
         <span className={styles.brand}>{peca.marca}</span>,
         peca.dataCadastro,
         peca.anoFabricacao,
@@ -640,6 +732,7 @@ function Pecas() {
             <Button
               estilo="editar"
               disabled={selecionadas.length === 0 || solicitandoEtiqueta}
+              title={`No máximo ${MAX_ETIQUETAS_POR_LOTE} etiquetas por vez`}
               onClick={gerarEtiquetaSelecionados}
             >
               {solicitandoEtiqueta ? "Enviando..." : "Gerar Etiqueta"}
@@ -671,18 +764,6 @@ function Pecas() {
           </div>
         </section>
 
-        {feedbackEtiqueta && (
-          <p
-            role={feedbackEtiqueta.tipo === "erro" ? "alert" : "status"}
-            className={`${styles.feedback} ${feedbackEtiqueta.tipo === "erro"
-              ? styles.feedbackErro
-              : styles.feedbackSucesso
-              }`}
-          >
-            {feedbackEtiqueta.mensagem}
-          </p>
-        )}
-
         {filtrosAtivos(filtros) && (
           <div className={styles.activeFilters}>
             <span>{resumoFiltros(filtros)}</span>
@@ -696,6 +777,7 @@ function Pecas() {
           <TablePaginada
             columns={columns}
             rows={rows}
+            emptyMessage={carregando ? "Carregando peças..." : "Nenhum item encontrado."}
             removerNaOrdenacao={["unidades", "R$"]}
             itensPorPagina={ITENS_POR_PAGINA}
             opcoesItensPorPagina={OPCOES_ITENS_POR_PAGINA}

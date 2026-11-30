@@ -6,6 +6,7 @@ const MENSAGEM_SESSAO_EXPIRADA = "Sua sessão expirou. Faça login novamente.";
 const MENSAGEM_SERVICO_INDISPONIVEL =
   "O serviço de etiquetas está indisponível no momento. Tente novamente em instantes.";
 const MENSAGEM_PADRAO = "Não foi possível solicitar a etiqueta. Tente novamente.";
+export const MAX_ETIQUETAS_POR_LOTE = 10;
 
 const mensagemDeErro = (error) => {
   const resposta = error?.response;
@@ -54,6 +55,13 @@ const resumirResultado = (total, falhas) => {
 // O backend apenas aceita o pedido (202) e publica na fila; o PDF é gerado e
 // enviado por e-mail depois, de forma assíncrona.
 export async function solicitarEtiquetas(itemIds) {
+  if (itemIds.length > MAX_ETIQUETAS_POR_LOTE) {
+    return {
+      tipo: "erro",
+      mensagem: `Você pode solicitar no máximo ${MAX_ETIQUETAS_POR_LOTE} etiquetas por vez.`,
+    };
+  }
+
   const resultados = await Promise.allSettled(
     itemIds.map((itemId) => api.post(`/etiquetas/${itemId}/fila`)),
   );

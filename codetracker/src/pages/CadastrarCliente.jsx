@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../provider/api";
+import { voltarComFallback } from "../utils/navigation";
 import Button from "../components/Button";
 import Input from "../components/Input";
 import Logo from "../components/Logo";
@@ -23,6 +24,7 @@ import {
 import { useCep } from "../hooks/useCep";
 import ConfirmarEndereco from "../components/ConfirmarEndereco";
 import { compararEndereco } from "../utils/endereco";
+import { useFeedback } from "../components/FeedbackProvider";
 import { tratarTecladoFormulario } from "../utils/formulario";
 import HelpButton from "../helpfeat/HelpButton";
 
@@ -120,6 +122,7 @@ function validarCliente(dados) {
 }
 
 function CadastrarCliente() {
+  const { showError, showSuccess } = useFeedback();
   const navigate = useNavigate();
   const location = useLocation();
   const clienteId = location.state?.clienteId ?? null;
@@ -185,7 +188,7 @@ function CadastrarCliente() {
         });
       } catch (error) {
         console.error("Erro ao carregar cliente para edição:", error);
-        alert(
+        showError(
           error?.response?.data?.message ||
           "Não foi possível carregar os dados do cliente para edição.",
         );
@@ -260,6 +263,19 @@ function CadastrarCliente() {
         tipoAtivo: "clientes",
         novoCliente,
       },
+    });
+  };
+
+  const cancelarCadastro = () => {
+    const retorno = location.state?.retornoPeca;
+
+    if (retorno) {
+      navigate(retorno.destino, { state: retorno.estado, replace: true });
+      return;
+    }
+
+    voltarComFallback(navigate, "/contatos", {
+      state: { tipoAtivo: "clientes" },
     });
   };
 
@@ -355,12 +371,13 @@ function CadastrarCliente() {
         await api.post("/clientes", payloadCliente);
       }
 
+      showSuccess(`Cliente ${modoEdicao ? "atualizado" : "cadastrado"} com sucesso.`);
       // A listagem buscará os registros gravados no backend.
       voltarParaClientes();
     } catch (error) {
       console.error("Erro ao salvar cliente:", error);
 
-      alert(
+      showError(
         error?.response?.data?.message ||
         `Não foi possível ${modoEdicao ? "atualizar" : "cadastrar"
         } o cliente. Verifique os dados e tente novamente.`,
@@ -527,7 +544,7 @@ function CadastrarCliente() {
                       <div className={styles.requiredField}>
                         <Input
                           id="nome-cliente"
-                          label="Nome (obrigatório):"
+                          label="Nome:"
                           value={formulario.nome}
                           onChange={atualizarCampo("nome")}
                           placeholder="Digite o nome do cliente"
@@ -716,7 +733,7 @@ function CadastrarCliente() {
               <Button
                 type="button"
                 estilo="editar"
-                onClick={() => voltarParaClientes()}
+                onClick={cancelarCadastro}
               >
                 {location.state?.retornoPeca ? "Voltar para peça" : "Cancelar"}
               </Button>

@@ -6,7 +6,9 @@ import ButtonMenor from "../components/ButtonMenor";
 import SearchBar from "../components/SearchBar";
 import Table from "../components/Table";
 import { api } from "../provider/api";
+import { useFeedback } from "../components/FeedbackProvider";
 import styles from "./VerMaisPedidos.module.css";
+import { voltarComFallback } from "../utils/navigation";
 
 const placeholder = "---";
 
@@ -160,11 +162,8 @@ function TabelaItens({
         <Table
           key={`${carregando}-${itens.map((i) => i.id).join(",")}`}
           columns={columns}
-          rows={
-            carregando
-              ? [[placeholder, placeholder, placeholder, placeholder]]
-              : rows
-          }
+          rows={rows}
+          emptyMessage={carregando ? "Carregando itens..." : "Nenhum item encontrado."}
           removerNaOrdenacao="R$"
         />
       </div>
@@ -175,6 +174,7 @@ function TabelaItens({
 /* ---------- Página ---------- */
 
 export default function VerMaisPedidos() {
+  const { showError, showSuccess } = useFeedback();
   const navigate = useNavigate();
   const location = useLocation();
   const pedidoBase = location.state?.pedido ?? null;
@@ -188,7 +188,6 @@ export default function VerMaisPedidos() {
   const [carregando, setCarregando] = useState(true);
   const [copiado, setCopiado] = useState(false);
   const [versao, setVersao] = useState(0); // força recarregar os detalhes
-  const [mensagem, setMensagem] = useState("");
 
   useEffect(() => {
     if (!copiado) return;
@@ -205,6 +204,7 @@ export default function VerMaisPedidos() {
       setCopiado(true);
     } catch (error) {
       console.error("Erro ao copiar número da nota fiscal:", error);
+      showError("Não foi possível copiar a nota fiscal. Tente novamente.");
     }
   };
 
@@ -271,13 +271,12 @@ export default function VerMaisPedidos() {
 
   const relacionadaEhCotacao = relacionada ? ehCotacao(relacionada) : false;
 
-  const handleVoltar = () => navigate("/pedidos");
+  const handleVoltar = () => voltarComFallback(navigate, "/pedidos");
 
   // A edição acontece no cadastro, em modo edição
   const handleEditar = () => {
     if (!movimentacao?.id || !podeEditar) return;
 
-    setMensagem("");
     navigate("/cadastrarPedido", { state: { pedidoId: movimentacao.id } });
   };
 
@@ -286,7 +285,6 @@ export default function VerMaisPedidos() {
   const handleAlterarStatus = async (event) => {
     const acao = event.target.value; // "CONCLUIR" | "CANCELAR"
     if (!acao || !movimentacao?.id) return;
-    setMensagem("");
 
     if (acao === "CONCLUIR" && ehCotacao(movimentacao)) {
       navigate("/cadastrarPedido", { state: { cotacaoId: movimentacao.id } });
@@ -296,8 +294,9 @@ export default function VerMaisPedidos() {
     try {
       await api.patch("/movimentacoes/status", { ids: [movimentacao.id], acao });
       setVersao((v) => v + 1);
+      showSuccess("Status do pedido atualizado com sucesso.");
     } catch (error) {
-      setMensagem(error.response?.data?.message ?? "Não foi possível alterar o status.");
+      showError(error.response?.data?.message ?? "Não foi possível alterar o status.");
     }
   };
 
@@ -383,20 +382,24 @@ export default function VerMaisPedidos() {
               </Button>
             </div>
           </div>
-
-          {mensagem && <p role="alert" className={styles.mensagem}>{mensagem}</p>}
+          <section className={styles.observationBlock} aria-label="Observações da movimentação">
+            <span className={styles.label}>Observações:</span>
+            <p className={styles.observationValue}>
+              {normalizarTexto(movimentacao?.observacoes)}
+            </p>
+          </section>
 
           <div className={styles.detailsGrid}>
             <div className={styles.infoGroup}>
               <div className={styles.infoRow}>
-                <span className={styles.label}>Contato:</span>
-                <span className={styles.value}>{contato}</span>
+                <span className={styles.label}>Nº do Pedido:</span>
+                <span className={styles.value}>
+                  {movimentacao?.id ?? placeholder}
+                </span>
               </div>
               <div className={styles.infoRow}>
-                <span className={styles.label}>Observações:</span>
-                <span className={styles.value}>
-                  {normalizarTexto(movimentacao?.observacoes)}
-                </span>
+                <span className={styles.label}>Contato:</span>
+                <span className={styles.value}>{contato}</span>
               </div>
               <div className={styles.infoRow}>
                 <span className={styles.label}>Qtd. Itens:</span>

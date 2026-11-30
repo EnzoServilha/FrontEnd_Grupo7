@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../provider/api";
+import { useFeedback } from "../components/FeedbackProvider";
 import Header from "../components/Header";
 import Button from "../components/Button";
 import DeleteModal from "../components/DeleteModal";
@@ -19,6 +20,8 @@ const camposBuscaFornecedores = [
   ["telefone", "Telefone"],
   ["email", "E-mail"],
   ["localizacao", "Localização"],
+  ["fabricantes", "Fabricante"],
+  ["categorias", "Categoria"],
 ];
 
 const camposBuscaClientes = [
@@ -125,6 +128,7 @@ async function buscarClientes({ termo, campo }) {
 }
 
 function Contatos() {
+  const { showError, showSuccess } = useFeedback();
   const navigate = useNavigate();
   const location = useLocation();
   const [tipoAtivo, setTipoAtivo] = useState(
@@ -283,9 +287,10 @@ function Contatos() {
       }));
 
       setSelecionados([]);
+      showSuccess(`${isCliente ? "Clientes" : "Fornecedores"} desativados com sucesso.`);
     } catch (error) {
       console.error("Erro ao desativar contatos:", error);
-      alert(
+      showError(
         error?.response?.data?.message ||
         "Não foi possível desativar o(s) contato(s) selecionado(s).",
       );
@@ -557,15 +562,9 @@ function Contatos() {
             key={tipoAtivo}
             columns={columns}
             rows={rows}
+            emptyMessage={carregando ? "Carregando contatos..." : "Nenhum item encontrado."}
             onSelectionChange={setSelecionados}
           />
-
-          {carregando && (
-            <p className={styles.tableMessage}>Carregando contatos...</p>
-          )}
-          {!carregando && rows.length === 0 && (
-            <p className={styles.tableMessage}>Nenhum contato encontrado.</p>
-          )}
         </section>
       </main>
 

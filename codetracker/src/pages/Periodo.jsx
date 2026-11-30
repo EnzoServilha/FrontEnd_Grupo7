@@ -9,7 +9,9 @@ import SearchBar from "../components/SearchBar";
 import ServerResponse from "../components/ServerResponse";
 import Table from "../components/Table";
 import { api } from "../provider/api";
+import { useFeedback } from "../components/FeedbackProvider";
 import styles from "./Periodo.module.css";
+import { lerUsuarioSessao } from "../utils/auth";
 
 const camposBusca = [
   ["numero", "Número"],
@@ -74,30 +76,22 @@ function formatarDataApi(valor) {
   return `${dia}/${mes}/${ano}`;
 }
 
-function mapearPeriodo(periodo) {
+function mapearPeriodo(periodo, quantidadeEstoqueAtual) {
   return {
     id: periodo.id,
     numero: String(periodo.id).padStart(2, "0"),
     dataCadastro: formatarDataApi(periodo.dataCriacao),
-    totalPecas: periodo.qtdPecas ?? 0,
+    totalPecas: periodo.fechado
+      ? periodo.qtdPecas ?? 0
+      : quantidadeEstoqueAtual ?? "---",
     anotacoes: periodo.anotacao || "Sem anotações",
     fechado: periodo.fechado,
     dataFechamento: periodo.dataFechamento,
   };
 }
 
-// Só controla a exibição do botão; a proteção real é o verificarAcesso no back.
-// Ajuste o caminho (permissao.nome) se o seu login guardar a permissão de outro jeito.
-function usuarioEhAdmin() {
-  try {
-    const usuario = JSON.parse(localStorage.getItem("usuarioLogado"));
-    return usuario?.role === "ROLE_ADMIN";
-  } catch {
-    return false;
-  }
-}
-
 function Periodo() {
+  const { showError, showSuccess } = useFeedback();
   const navigate = useNavigate();
   const [periodos, setPeriodos] = useState([]);
   const [carregando, setCarregando] = useState(true);
@@ -113,7 +107,7 @@ function Periodo() {
   const [modalExcluirAberto, setModalExcluirAberto] = useState(false);
   const [modalRollbackAberto, setModalRollbackAberto] = useState(false);
   const [executandoRollback, setExecutandoRollback] = useState(false);
-  const [ehAdmin] = useState(usuarioEhAdmin);
+  const [ehAdmin] = useState(() => lerUsuarioSessao()?.role === "ROLE_ADMIN");
 
   // Espera o usuário parar de digitar antes de consultar a API
   useEffect(() => {
@@ -145,7 +139,37 @@ function Periodo() {
       }
 
       const lista = Array.isArray(resposta.data) ? resposta.data : [];
-      setPeriodos(lista.map(mapearPeriodo));
+      const periodoAtual = lista.find((periodo) => !periodo.fechado);
+      let quantidadeEstoqueAtual;
+
+      if (periodoAtual) {
+        try {
+          const respostaEstoque = await api.get("/periodos/estoque-atual");
+          if (!Array.isArray(respostaEstoque.data)) {
+            throw new Error("Resposta inválida ao consultar o estoque atual.");
+          }
+
+          quantidadeEstoqueAtual = respostaEstoque.data.reduce((total, item) => {
+            const quantidade = Number(item?.qtd ?? 0);
+            if (!Number.isFinite(quantidade)) {
+              throw new Error("Quantidade inválida no estoque atual.");
+            }
+            return total + quantidade;
+          }, 0);
+        } catch (errorEstoque) {
+          console.error("Erro ao calcular total de peças do período atual:", errorEstoque);
+          setErro("Períodos carregados, mas não foi possível calcular o total de peças do período atual.");
+        }
+      }
+
+      setPeriodos(
+        lista.map((periodo) =>
+          mapearPeriodo(
+            periodo,
+            periodo === periodoAtual ? quantidadeEstoqueAtual : undefined,
+          ),
+        ),
+      );
     } catch (error) {
       console.error("Erro ao buscar períodos:", error);
       setErro("Não foi possível carregar os períodos.");
@@ -194,16 +218,20 @@ function Periodo() {
 
   const confirmarRollback = async () => {
     setExecutandoRollback(true);
-    setErro("");
     try {
       await api.delete("/periodos/rollback");
       setModalRollbackAberto(false);
+      showSuccess("Rollback realizado com sucesso.");
       await carregarPeriodos();
     } catch (error) {
       console.error("Erro ao realizar rollback do período:", error);
       setModalRollbackAberto(false);
-      setErro(
-        error.response?.data?.message ||
+      const detalhes = error?.response?.data?.detalhes;
+      showError(
+        (Array.isArray(detalhes) && detalhes.join("\n")) ||
+        error?.response?.data?.erro ||
+        error?.response?.data?.message ||
+        error?.message ||
         "Não foi possível realizar o rollback do período.",
       );
     } finally {

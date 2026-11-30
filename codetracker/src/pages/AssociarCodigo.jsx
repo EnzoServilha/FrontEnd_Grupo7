@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../provider/api";
+import { voltarComFallback } from "../utils/navigation";
 import Button from "../components/Button";
 import Logo from "../components/Logo";
-import ServerResponse from "../components/ServerResponse";
+import { useFeedback } from "../components/FeedbackProvider";
 import AssociarCodigoForm, { montarPayloadCodigo } from "../components/AssociarCodigoForm";
 import HelpButton from "../helpfeat/HelpButton";
 import baseStyles from "./CadastrarCliente.module.css";
@@ -12,6 +13,7 @@ import styles from "./CadastrarPeca.module.css";
 function AssociarCodigo() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { showError, showSuccess } = useFeedback();
   const item = location.state?.item ?? null;
   const codigoEdicao = location.state?.codigo ?? null;
   const modoEdicao = Boolean(codigoEdicao);
@@ -40,7 +42,6 @@ function AssociarCodigo() {
         busca: contatoInicial?.label ?? "",
       },
   );
-  const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
 
   const adicionarPendente = ({ codigo, contato }) => {
@@ -89,13 +90,23 @@ function AssociarCodigo() {
     });
   };
 
+  const cancelarAssociacao = () => {
+    if (!item?.id) {
+      voltarComFallback(navigate, "/pecas");
+      return;
+    }
+
+    voltarComFallback(navigate, `/verMaisPeca?id=${item.id}`, {
+      state: { item: { id: item.id } },
+    });
+  };
+
   const confirmar = async (event) => {
     event.preventDefault();
     if (salvando) return;
-    setErro("");
 
     if (!item?.id) {
-      setErro("Peça não informada. Volte e tente novamente.");
+      showError("Peça não informada. Volte e tente novamente.");
       return;
     }
 
@@ -106,7 +117,7 @@ function AssociarCodigo() {
         const codigo = estadoEdicao.codigo.trim();
 
         if (!codigo || !estadoEdicao.contato) {
-          setErro("Informe o código e selecione o cliente ou fornecedor.");
+          showError("Informe o código e selecione o cliente ou fornecedor.");
           return;
         }
 
@@ -116,7 +127,7 @@ function AssociarCodigo() {
         );
       } else {
         if (pendentes.length === 0) {
-          setErro("Adicione ao menos um código antes de confirmar.");
+          showError("Adicione ao menos um código antes de confirmar.");
           return;
         }
 
@@ -132,10 +143,11 @@ function AssociarCodigo() {
         }
       }
 
+      showSuccess(`Código${modoEdicao ? "" : "s"} associado${modoEdicao ? "" : "s"} com sucesso.`);
       voltarParaPeca();
     } catch (error) {
       console.error("Erro ao salvar código associado:", error);
-      setErro(
+      showError(
         error?.response?.data?.message || "Não foi possível salvar o código associado.",
       );
     } finally {
@@ -181,7 +193,7 @@ function AssociarCodigo() {
             <Button
               type="button"
               estilo="editar"
-              onClick={voltarParaPeca}
+              onClick={cancelarAssociacao}
               disabled={salvando}
             >
               Cancelar
@@ -192,17 +204,6 @@ function AssociarCodigo() {
           </footer>
         </form>
 
-        {erro && (
-          <div className={styles.errorOverlay} onClick={() => setErro("")}>
-            <div className={styles.errorPopup} onClick={(event) => event.stopPropagation()}>
-              <ServerResponse
-                type="error"
-                title="Falha ao salvar o código associado"
-                message={erro}
-              />
-            </div>
-          </div>
-        )}
       </main>
     </div>
   );

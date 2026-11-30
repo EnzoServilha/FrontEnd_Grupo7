@@ -3,22 +3,24 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 8px 12px;
-  border: 1px solid #0256cc;
-  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
   background: #fff;
-  color: #0256cc;
+  color: #475569;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 
 .helpButton:hover {
-  background: #edf3ff;
+  background: #f1f5f9;
 }
 
 .helpButton:focus-visible {
-  outline: 3px solid #0256cc;
+  outline: 2px solid #64748b;
   outline-offset: 3px;
 }
 
@@ -26,8 +28,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border: 2px solid currentColor;
   border-radius: 50%;
 }

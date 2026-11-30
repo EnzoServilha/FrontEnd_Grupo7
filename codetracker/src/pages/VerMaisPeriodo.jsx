@@ -7,6 +7,7 @@ import ServerResponse from "../components/ServerResponse";
 import Table from "../components/Table";
 import { api } from "../provider/api";
 import styles from "./VerMaisPeriodo.module.css";
+import { voltarComFallback } from "../utils/navigation";
 
 function formatarDataApi(valor) {
     if (!valor) return "---";
@@ -144,7 +145,7 @@ function VerMaisPeriodo() {
             });
     }, [busca, itens]);
 
-    const handleVoltar = () => navigate("/periodo");
+    const handleVoltar = () => voltarComFallback(navigate, "/periodo");
 
     if (!periodoBase) {
         return (
@@ -204,11 +205,6 @@ function VerMaisPeriodo() {
 
                 <section className={styles.tableSection}>
                     <div className={styles.toolbar}>
-                        <button type="button" className={styles.dropdownBtn} aria-label="Filtros">
-                            <svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="#0f172a">
-                                <path d="M480-344 240-584l56-56 184 184 184-184 56 56-240 240Z" />
-                            </svg>
-                        </button>
                         <SearchBar
                             placeholder="Buscar item..."
                             value={busca}

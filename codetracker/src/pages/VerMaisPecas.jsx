@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../provider/api";
+import { useFeedback } from "../components/FeedbackProvider";
 import Header from "../components/Header";
 import Button from "../components/Button";
 import ButtonMenor from "../components/ButtonMenor";
@@ -10,6 +11,8 @@ import Kpi from "../components/Kpi";
 import Table from "../components/Table";
 import SearchBar from "../components/SearchBar";
 import CardGraficoPecas from "../components/CardGraficoPecas";
+import CopyTextButton from "../components/CopyTextButton";
+import { voltarComFallback } from "../utils/navigation";
 import { solicitarEtiquetas } from "../provider/etiquetas";
 import styles from "./VerMaisPecas.module.css";
 
@@ -252,6 +255,7 @@ function CampoPesquisa({
 }
 
 function VerMaisPecas() {
+  const { showError, showSuccess } = useFeedback();
   const navigate = useNavigate();
   const location = useLocation();
   const [peca, setPeca] = useState(null);
@@ -439,40 +443,48 @@ function VerMaisPecas() {
     const removidos = new Set(
       ids.filter((_, indice) => resultados[indice].status === "fulfilled"),
     );
-    if (removidos.size < ids.length) {
-      alert("Alguns itens não puderam ser removidos.");
-    }
-    return removidos;
+    return { removidos, houveFalha: removidos.size < ids.length };
   };
 
   const confirmarExclusao = async () => {
     try {
       if (modalExcluir === "peca") {
         await api.patch(`/itens/${peca.id}/desativacao`);
+        showSuccess("Peça desativada com sucesso.");
         navigate("/pecas");
         return;
       }
 
       if (modalExcluir === "codigos") {
-        const removidos = await removerVinculos(
+        const { removidos, houveFalha } = await removerVinculos(
           selCodigos,
           (id) => `/itens/${peca.id}/codigos-associados/${id}`,
         );
         setCodigos((atuais) => atuais.filter((item) => !removidos.has(item.id)));
         setSelCodigos([]);
+        if (houveFalha) {
+          showError("Alguns códigos associados não puderam ser removidos.");
+        } else if (removidos.size > 0) {
+          showSuccess("Códigos associados removidos com sucesso.");
+        }
       }
 
       if (modalExcluir === "similares") {
-        const removidos = await removerVinculos(
+        const { removidos, houveFalha } = await removerVinculos(
           selSimilares,
           (id) => `/itens/${peca.id}/similares/${id}`,
         );
         setSimilares((atuais) => atuais.filter((item) => !removidos.has(item.id)));
         setSelSimilares([]);
+        if (houveFalha) {
+          showError("Algumas peças similares não puderam ser removidas.");
+        } else if (removidos.size > 0) {
+          showSuccess("Peças similares removidas com sucesso.");
+        }
       }
     } catch (error) {
       console.error("Erro ao excluir:", error);
-      alert(error?.response?.data?.message || "Não foi possível concluir a exclusão.");
+      showError(error?.response?.data?.message || "Não foi possível concluir a exclusão.");
     } finally {
       setModalExcluir(null);
     }
@@ -543,7 +555,7 @@ function VerMaisPecas() {
       </button>,
       registro.Status,
       registro.Contato,
-      registro.NotaFiscal,
+      <CopyTextButton key={`nota-${registro.id}`} value={registro.NotaFiscal} />,
       registro.quantidade.toLocaleString("pt-BR"),
       registro.Unitario,
       registro.Total,
@@ -563,7 +575,7 @@ function VerMaisPecas() {
     cells: [similar.codigoInterno, similar.marca],
   }));
 
-  const voltar = () => { navigate("/pecas", { replace: true }); };
+  const voltar = () => voltarComFallback(navigate, "/pecas");
 
   const gerarEtiqueta = async () => {
     if (!peca?.id || solicitandoEtiqueta) return;
@@ -721,15 +733,12 @@ function VerMaisPecas() {
               </div>
 
               <div className={styles.tableWrapper}>
-                {rowsCodigos.length > 0 ? (
-                  <Table
-                    columns={columnsCodigos}
-                    rows={rowsCodigos}
-                    onSelectionChange={setSelCodigos}
-                  />
-                ) : (
-                  <p className={styles.emptyState}>Nenhum código associado encontrado.</p>
-                )}
+                <Table
+                  columns={columnsCodigos}
+                  rows={rowsCodigos}
+                  emptyMessage="Nenhum item encontrado."
+                  onSelectionChange={setSelCodigos}
+                />
               </div>
             </section>
           </div>
@@ -807,20 +816,15 @@ function VerMaisPecas() {
               </div>
             </div>
 
-            {rowsHistorico.length > 0 ? (
-              <div className={styles.historicoScroll}>
-                <Table
-                  columns={columnsHistorico}
-                  rows={rowsHistorico}
-                  selecionavel={false}
-                  removerNaOrdenacao="R$"
-                />
-              </div>
-            ) : (
-              <p className={styles.emptyState}>
-                Nenhum histórico de compras ou vendas encontrado para esta peça.
-              </p>
-            )}
+            <div className={styles.historicoScroll}>
+              <Table
+                columns={columnsHistorico}
+                rows={rowsHistorico}
+                selecionavel={false}
+                emptyMessage="Nenhum item encontrado."
+                removerNaOrdenacao="R$"
+              />
+            </div>
           </section>
 
           <section className={`${styles.cardBottom} ${styles.cardSimilares}`}>
@@ -849,17 +853,14 @@ function VerMaisPecas() {
               </div>
             </div>
 
-            {rowsSimilares.length > 0 ? (
-              <div className={styles.similaresScroll}>
-                <Table
-                  columns={columnsSimilares}
-                  rows={rowsSimilares}
-                  onSelectionChange={setSelSimilares}
-                />
-              </div>
-            ) : (
-              <p className={styles.emptyState}>Nenhuma peça similar encontrada.</p>
-            )}
+            <div className={styles.similaresScroll}>
+              <Table
+                columns={columnsSimilares}
+                rows={rowsSimilares}
+                emptyMessage="Nenhum item encontrado."
+                onSelectionChange={setSelSimilares}
+              />
+            </div>
           </section>
         </div>
       </main>

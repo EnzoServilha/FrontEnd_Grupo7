@@ -16,48 +16,57 @@
 }
 
 .filtro {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 16px;
   background: #fff;
   border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 20px;
+  border-radius: 8px;
+  padding: 8px 12px;
   flex-shrink: 0;
 }
 
+.filtroTitulo {
+  min-width: 0;
+}
+
 .filtroTitulo h1 {
-  margin: 0 0 8px;
-  font-size: 18px;
+  margin: 0 0 3px;
+  font-size: 14px;
   color: #1e293b;
 }
 
 .filtroTitulo p {
   color: #64748b;
-  font-size: 13px;
-  margin: 0 0 16px;
+  font-size: 10px;
+  margin: 0 0 6px;
 }
 
 .filtroCampos {
   display: flex;
+  min-width: 0;
   align-items: flex-end;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 8px;
 }
 
 .filtrosRapidos {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 
 .filtroRapido {
   box-sizing: border-box;
-  height: 44px;
-  padding: 10px 16px;
+  height: 28px;
+  padding: 4px 8px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   background: #f0f4f8;
   color: #1a2b4c;
   font: inherit;
-  font-size: 14px;
+  font-size: 10px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -80,16 +89,19 @@
 .filtroCampos label {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  font-size: 14px;
+  gap: 3px;
+  flex: 0 0 155px;
+  width: 155px;
+  font-size: 10px;
   font-weight: 600;
   color: #1e293b;
 }
 
 .filtroCampos input {
   box-sizing: border-box;
-  height: 44px;
-  padding: 8px 12px;
+  height: 28px;
+  width: 155px;
+  padding: 4px 8px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   font: inherit;
@@ -103,6 +115,13 @@
   outline-offset: 2px;
 }
 
+.filtroCampos > button {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+  box-shadow: none;
+}
+
 .erroFiltro,
 .cardError {
   color: #a63a3a;
@@ -110,6 +129,7 @@
 }
 
 .erroFiltro {
+  grid-column: 1 / -1;
   margin: 8px 0 0;
 }
 
@@ -244,7 +264,20 @@
     gap: 12px;
   }
 
+}
+
+@media (max-width: 520px) {
+  .filtro {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+  }
+
+  .erroFiltro {
+    grid-column: 1;
+  }
+
   .filtroCampos label {
+    flex-basis: 100%;
     width: 100%;
     min-width: 0;
   }

@@ -62,7 +62,7 @@
 }
 
 .cardPedido {
-  min-height: 500px;
+  min-height: 640px;
 }
 
 .card h2 {
@@ -146,7 +146,7 @@
 .contatoInput,
 .textareaField textarea {
   width: 100%;
-  max-width: 400px;
+  max-width: none;
   padding: 14px 20px;
   background-color: #f8fafc;
   color: #64748b;
@@ -173,7 +173,7 @@
 }
 
 .textareaField textarea {
-  min-height: 96px;
+  min-height: 140px;
   resize: vertical;
 }
 

@@ -1,0 +1,92 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(15 23 42 / 45%);
+}
+
+.dialog {
+  width: min(100%, 440px);
+  padding: 30px;
+  border: 1px solid #e2e8f0;
+  border-top: 4px solid;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 16px 48px rgb(15 23 42 / 24%);
+  text-align: center;
+  font-family: sans-serif;
+}
+
+.error {
+  border-top-color: #dc2626;
+}
+
+.success {
+  border-top-color: #16a34a;
+}
+
+.icon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 16px;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.error .icon {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.success .icon {
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.title {
+  margin: 0 0 8px;
+  color: #1e293b;
+  font-size: 20px;
+}
+
+.message {
+  margin: 0;
+  color: #475569;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.closeButton {
+  min-width: 120px;
+  margin-top: 24px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 6px;
+  background: #1e293b;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.closeButton:hover {
+  background: #0f172a;
+}
+
+.closeButton:focus-visible {
+  outline: 3px solid #60a5fa;
+  outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+  .dialog {
+    padding: 24px 18px;
+  }
+}

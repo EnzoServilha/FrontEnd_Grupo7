@@ -131,6 +131,32 @@
 .tableWrapper {
   width: 100%;
   overflow-x: auto;
+}
+
+.tableLink {
+  padding: 0;
+  color: #0f172a;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tableLink:hover:not(:disabled) {
+  color: #1d4ed8;
+  text-decoration: underline;
+}
+
+.tableLink:focus-visible {
+  outline: 2px solid #64748b;
+  outline-offset: 3px;
+}
+
+.tableLink:disabled {
+  color: #94a3b8;
+  cursor: default;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
 

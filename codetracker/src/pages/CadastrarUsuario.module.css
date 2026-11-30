@@ -41,6 +41,20 @@
   padding-top: 24px;
 }
 
+.requiredField {
+  position: relative;
+}
+
+.requiredField::before {
+  position: absolute;
+  top: 0;
+  left: -7px;
+  color: #dc2626;
+  content: "*";
+  font-size: 13px;
+  font-weight: 700;
+}
+
 @media (min-width: 900px) {
     .card.card {
         min-height: 0;

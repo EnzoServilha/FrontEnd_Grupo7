@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../provider/api";
+import { useFeedback } from "../components/FeedbackProvider";
 import Button from "../components/Button";
 import Filtro from "../components/Filtro";
 import Header from "../components/Header";
@@ -153,6 +154,7 @@ const normalizarPedido = (movimentacao) => {
 };
 
 function Pedidos() {
+  const { showError, showSuccess } = useFeedback();
   const navigate = useNavigate();
   const [pedidos, setPedidos] = useState([]);
   const [pedidosOriginais, setPedidosOriginais] = useState([]);
@@ -166,7 +168,6 @@ function Pedidos() {
   const [filtroAberto, setFiltroAberto] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [versao, setVersao] = useState(0); // força recarregar a lista
-  const [mensagem, setMensagem] = useState("");
 
   // Abre o cadastro em modo edição. Mesma regra do cadastro:
   // só pedidos pendentes que não sejam cotação podem ser editados.
@@ -179,11 +180,10 @@ function Pedidos() {
     const tipoTexto = String(tipoNome ?? "").toUpperCase();
 
     if (tipoTexto.includes("SAIDA") || tipoTexto === "COTACAO" || statusNome !== "PENDENTE") {
-      setMensagem("Somente pedidos pendentes, que não sejam cotações, podem ser editados.");
+      showError("Somente pedidos pendentes, que não sejam cotações, podem ser editados.");
       return;
     }
 
-    setMensagem("");
     navigate("/cadastrarPedido", { state: { pedidoId: original.id } });
   };
 
@@ -275,7 +275,6 @@ function Pedidos() {
   const alterarStatusSelecionados = async (event) => {
     const acao = event.target.value; // "CONCLUIR" | "CANCELAR"
     if (!acao || selecionados.length === 0) return;
-    setMensagem("");
 
     const haCotacao = pedidos.some(
       (p) => selecionados.includes(p.id) && p.categoria === "cotacoes",
@@ -284,7 +283,7 @@ function Pedidos() {
     // Cotação concluída = gerar venda: abre o cadastro pré-preenchido
     if (acao === "CONCLUIR" && haCotacao) {
       if (selecionados.length !== 1) {
-        setMensagem("Cotações devem ser concluídas uma por vez, sem outros pedidos selecionados.");
+        showError("Cotações devem ser concluídas uma por vez, sem outros pedidos selecionados.");
         return;
       }
       navigate("/cadastrarPedido", { state: { cotacaoId: selecionados[0] } });
@@ -295,14 +294,16 @@ function Pedidos() {
       await api.patch("/movimentacoes/status", { ids: selecionados, acao });
       setSelecionados([]);
       setVersao((v) => v + 1);
+      showSuccess("Status dos pedidos atualizado com sucesso.");
     } catch (error) {
-      setMensagem(error.response?.data?.message ?? "Não foi possível alterar o status.");
+      showError(error.response?.data?.message ?? "Não foi possível alterar o status.");
     }
   };
 
 
   const columns = [
     { name: "Tipo", ordena: false, tipo: "string" },
+    { name: "Nº do Pedido", ordena: true, tipo: "number" },
     { name: "Status", ordena: false, tipo: "string" },
     { name: "Valor Total", ordena: true, tipo: "number" },
     { name: "Preço do Frete", ordena: true, tipo: "number" },
@@ -327,6 +328,7 @@ function Pedidos() {
       >
         {pedido.tipo}
       </button>,
+      pedido.id ?? placeholder,
       <span className={`${styles.statusBadge} ${styles[pedido.statusClass]}`}>
         {pedido.status}
       </span>,
@@ -514,26 +516,19 @@ function Pedidos() {
           </div>
         )}
 
-        {mensagem && <p role="alert" className={styles.tableMessage}>{mensagem}</p>}
-
         <section className={styles.tableSection} aria-label="Lista de pedidos">
           <TablePaginada
             key={`${tabAtiva}-${versao}`}
             columns={columns}
             rows={rows}
             rowIds={rowIds}
+            emptyMessage={carregando ? "Carregando pedidos..." : "Nenhum item encontrado."}
             removerNaOrdenacao="R$"
             itensPorPagina={ITENS_POR_PAGINA}
             opcoesItensPorPagina={OPCOES_ITENS_POR_PAGINA}
             onSelectionChange={setSelecionados}
           />
 
-          {carregando && (
-            <p className={styles.tableMessage}>Carregando pedidos...</p>
-          )}
-          {!carregando && rows.length === 0 && (
-            <p className={styles.tableMessage}>Nenhum pedido encontrado.</p>
-          )}
         </section>
       </main>
 

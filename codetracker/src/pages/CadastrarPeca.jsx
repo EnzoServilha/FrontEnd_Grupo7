@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../provider/api";
+import { voltarComFallback } from "../utils/navigation";
 import Button from "../components/Button";
 import Input from "../components/Input";
 import Logo from "../components/Logo";
 import ProgressoCadastro from "../components/ProgressoCadastro";
-import ServerResponse from "../components/ServerResponse";
+import { useFeedback } from "../components/FeedbackProvider";
 import AssociarCodigoForm, { montarPayloadCodigo } from "../components/AssociarCodigoForm";
 import AssimilarPecasForm from "../components/AssimilarPecasForm";
 import baseStyles from "./CadastrarCliente.module.css";
@@ -108,6 +109,7 @@ function validarPeca(dados) {
 function CadastrarPeca() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { showError, showSuccess } = useFeedback();
   const itemId = Number(
     location.state?.item?.id ??
     location.state?.id ??
@@ -118,6 +120,8 @@ function CadastrarPeca() {
   const [etapa, setEtapa] = useState(1);
   const [formulario, setFormulario] = useState(formularioInicial);
   const [marcasDisponiveis, setMarcasDisponiveis] = useState([]);
+  const [marcaAberta, setMarcaAberta] = useState(false);
+  const [marcaIndiceAtivo, setMarcaIndiceAtivo] = useState(0);
   const [codigosAssociados, setCodigosAssociados] = useState([]);
   const [pecasAssimiladas, setPecasAssimiladas] = useState([]);
   const [dataCadastroOriginal, setDataCadastroOriginal] = useState(null);
@@ -129,7 +133,6 @@ function CadastrarPeca() {
   const [erros, setErros] = useState({});
   const [focoErro, setFocoErro] = useState(null);
   const [salvando, setSalvando] = useState(false);
-  const [erroCadastro, setErroCadastro] = useState("");
 
   useEffect(() => {
     if (!focoErro) return;
@@ -206,7 +209,7 @@ function CadastrarPeca() {
       } catch (error) {
         console.error("Erro ao carregar peça para edição:", error);
         if (!cancelado) {
-          setErroCadastro("Não foi possível carregar os dados da peça para edição.");
+          showError("Não foi possível carregar os dados da peça para edição.");
         }
       }
     };
@@ -215,7 +218,7 @@ function CadastrarPeca() {
     return () => {
       cancelado = true;
     };
-  }, [location.key, location.state, itemIdEdicao, modoEdicao]);
+  }, [location.key, location.state, itemIdEdicao, modoEdicao, showError]);
 
   const atualizarCampo = (campo) => (event) => {
     let valor = event.target.value;
@@ -315,8 +318,6 @@ function CadastrarPeca() {
 
     if (salvando) return;
 
-    setErroCadastro("");
-
     const encontrados = validarPeca(formulario);
     setErros(encontrados);
 
@@ -365,6 +366,7 @@ function CadastrarPeca() {
       } else {
         await api.post("/itens", payload);
       }
+      showSuccess(`Peça ${modoEdicao ? "atualizada" : "cadastrada"} com sucesso.`);
       navigate("/pecas", { replace: true });
     } catch (error) {
       console.error("Erro ao cadastrar peça:", error);
@@ -373,7 +375,7 @@ function CadastrarPeca() {
         error?.response?.data?.error ||
         "Não foi possível salvar a peça com os códigos e itens relacionados.";
 
-      setErroCadastro(mensagem);
+      showError(mensagem);
     } finally {
       setSalvando(false);
     }
@@ -396,6 +398,20 @@ function CadastrarPeca() {
       textColor: etapa === 3 ? "#ffffff" : "#64748b",
     },
   ];
+
+  const marcasFiltradas = marcasDisponiveis
+    .filter((marca) =>
+      String(marca?.nome ?? "")
+        .toLocaleLowerCase("pt-BR")
+        .includes(formulario.marca.trim().toLocaleLowerCase("pt-BR")),
+    )
+    .slice(0, 8);
+
+  const selecionarMarca = (marca) => {
+    setFormulario((anterior) => ({ ...anterior, marca: marca.nome }));
+    setErros((anterior) => ({ ...anterior, marca: "" }));
+    setMarcaAberta(false);
+  };
 
   return (
     <div className={baseStyles.page}>
@@ -458,27 +474,84 @@ function CadastrarPeca() {
                         maxLength={4}
                         erro={erros.ano}
                       />
-                      <div>
+                      <div className={styles.brandSearch}>
                         <Input
                           id="marca-peca"
                           label="Marca:"
                           value={formulario.marca}
-                          onChange={atualizarCampo("marca")}
                           placeholder="Selecione ou digite uma marca"
                           maxLength={50}
                           erro={erros.marca}
-                          list="sugestoes-marcas-peca"
+                          autoComplete="off"
+                          role="combobox"
+                          aria-autocomplete="list"
+                          aria-expanded={marcaAberta}
+                          aria-controls="sugestoes-marcas-peca"
+                          aria-activedescendant={
+                            marcaAberta && marcasFiltradas[marcaIndiceAtivo]
+                              ? `marca-opcao-${marcasFiltradas[marcaIndiceAtivo].id ?? marcaIndiceAtivo}`
+                              : undefined
+                          }
+                          onChange={(event) => {
+                            atualizarCampo("marca")(event);
+                            setMarcaAberta(true);
+                            setMarcaIndiceAtivo(0);
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === "ArrowDown" && marcasFiltradas.length > 0) {
+                              event.preventDefault();
+                              setMarcaIndiceAtivo((indice) =>
+                                Math.min(indice + 1, marcasFiltradas.length - 1),
+                              );
+                            } else if (event.key === "ArrowUp" && marcasFiltradas.length > 0) {
+                              event.preventDefault();
+                              setMarcaIndiceAtivo((indice) => Math.max(indice - 1, 0));
+                            } else if (
+                              event.key === "Enter" &&
+                              marcaAberta &&
+                              marcasFiltradas[marcaIndiceAtivo]
+                            ) {
+                              event.preventDefault();
+                              selecionarMarca(marcasFiltradas[marcaIndiceAtivo]);
+                            } else if (event.key === "Escape") {
+                              setMarcaAberta(false);
+                            }
+                          }}
+                          onFocus={() => {
+                            setMarcaAberta(true);
+                            setMarcaIndiceAtivo(0);
+                          }}
+                          onBlur={() => setMarcaAberta(false)}
                         />
-                        <datalist id="sugestoes-marcas-peca">
-                          {marcasDisponiveis.map((marca) => (
-                            <option key={marca.id} value={marca.nome} />
-                          ))}
-                        </datalist>
+                        {marcaAberta && (
+                          <div
+                            id="sugestoes-marcas-peca"
+                            className={styles.brandSuggestions}
+                            role="listbox"
+                          >
+                            {marcasFiltradas.map((marca, index) => (
+                                <button
+                                  id={`marca-opcao-${marca.id ?? index}`}
+                                  key={marca.id ?? marca.nome}
+                                  type="button"
+                                  className={styles.brandSuggestion}
+                                  title={marca.nome}
+                                  role="option"
+                                  aria-selected={index === marcaIndiceAtivo}
+                                  onMouseDown={(event) => event.preventDefault()}
+                                  onMouseEnter={() => setMarcaIndiceAtivo(index)}
+                                  onClick={() => selecionarMarca(marca)}
+                                >
+                                  {marca.nome}
+                                </button>
+                              ))}
+                          </div>
+                        )}
                       </div>
                       <div className={styles.requiredField}>
                         <Input
                           id="codigo-interno-peca"
-                          label="Código interno (obrigatório):"
+                          label="Código interno:"
                           value={formulario.codigoInterno}
                           onChange={atualizarCampo("codigoInterno")}
                           placeholder="Código de identificação da peça"
@@ -597,7 +670,7 @@ function CadastrarPeca() {
             <footer
               className={`${baseStyles.footerActions} ${styles.footerActions}`}
             >
-              <Button type="button" estilo="editar" onClick={() => navigate("/pecas", { replace: true })}>
+              <Button type="button" estilo="editar" onClick={() => voltarComFallback(navigate, "/pecas")}>
                 Cancelar
               </Button>
               <Button type="submit" disabled={salvando}>
@@ -611,20 +684,6 @@ function CadastrarPeca() {
           </fieldset>
         </form>
 
-        {erroCadastro && (
-          <div className={styles.errorOverlay} onClick={() => setErroCadastro("")}>
-            <div
-              className={styles.errorPopup}
-              onClick={(event) => event.stopPropagation()}
-            >
-              <ServerResponse
-                type="error"
-                title={modoEdicao ? "Falha ao atualizar a peça" : "Falha ao cadastrar a peça"}
-                message={erroCadastro}
-              />
-            </div>
-          </div>
-        )}
       </main>
     </div>
   );

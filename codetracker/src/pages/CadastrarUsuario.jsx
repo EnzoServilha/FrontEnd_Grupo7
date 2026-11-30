@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../provider/api";
+import { voltarComFallback } from "../utils/navigation";
 import Button from "../components/Button";
 import Input from "../components/Input";
 import Logo from "../components/Logo";
-import ServerResponse from "../components/ServerResponse";
+import { useFeedback } from "../components/FeedbackProvider";
 import HelpButton from "../helpfeat/HelpButton";
+import { lerUsuarioSessao, salvarUsuarioSessao } from "../utils/auth";
 import baseStyles from "./CadastrarCliente.module.css";
 import pecaStyles from "./CadastrarPeca.module.css";
 import styles from "./CadastrarUsuario.module.css";
@@ -61,7 +63,10 @@ const validar = ({ nome, email, senha, confirmacao }, modoEdicao) => {
 };
 
 const mensagemDeErro = (error, modoEdicao) => {
-    const mensagem = error?.response?.data?.message;
+    const mensagem =
+        error?.response?.data?.mensagem ||
+        error?.response?.data?.message ||
+        error?.response?.data?.error;
     if (mensagem) return mensagem;
     if (error?.response?.status === 403) {
         return modoEdicao
@@ -76,6 +81,7 @@ const mensagemDeErro = (error, modoEdicao) => {
 function CadastrarUsuario() {
     const navigate = useNavigate();
     const location = useLocation();
+    const { showError, showSuccess } = useFeedback();
 
     const usuarioEdicao = location.state?.usuario ?? null;
     const modoEdicao = Boolean(location.state?.modoEdicao && usuarioEdicao?.id);
@@ -86,11 +92,11 @@ function CadastrarUsuario() {
                 ...formularioInicial,
                 nome: usuarioEdicao.nome ?? "",
                 email: usuarioEdicao.email ?? "",
+                permissaoId: usuarioEdicao.permissaoId ?? null,
             }
             : formularioInicial,
     );
     const [erros, setErros] = useState({});
-    const [erroGeral, setErroGeral] = useState("");
     const [salvando, setSalvando] = useState(false);
 
     const atualizar = (campo, valor) => {
@@ -100,15 +106,28 @@ function CadastrarUsuario() {
 
     // Volta para a lista já na aba de administração
     const voltarParaLista = () =>
-        navigate("/usuarios", { state: { tab: "administrar" } });
+        navigate("/usuarios", {
+            replace: true,
+            state: { tab: "administrar", acessoConfirmado: true },
+        });
+
+    const cancelar = () =>
+        voltarComFallback(navigate, "/usuarios", {
+            state: { tab: "administrar" },
+        });
 
     const salvar = async (event) => {
         event.preventDefault();
-        setErroGeral("");
 
         const encontrados = validar(formulario, modoEdicao);
         setErros(encontrados);
         if (Object.keys(encontrados).length > 0) return;
+
+        const permissaoId = Number(formulario.permissaoId);
+        if (modoEdicao && (!Number.isInteger(permissaoId) || permissaoId <= 0)) {
+            showError("Não foi possível identificar a permissão atual deste usuário.");
+            return;
+        }
 
         const corpo = {
             nome: formulario.nome.trim(),
@@ -121,7 +140,22 @@ function CadastrarUsuario() {
             if (modoEdicao) {
                 // Senha em branco = manter a atual
                 if (formulario.senha) corpo.senha = formulario.senha;
-                await api.put(`/usuarios/${usuarioEdicao.id}`, corpo);
+                const resposta = await api.put(`/usuarios/${usuarioEdicao.id}`, {
+                    ...corpo,
+                    permissaoId,
+                });
+
+                const usuarioSessao = lerUsuarioSessao();
+                if (
+                    usuarioSessao?.email?.trim().toLowerCase() ===
+                    usuarioEdicao.email?.trim().toLowerCase()
+                ) {
+                    salvarUsuarioSessao({
+                        ...usuarioSessao,
+                        nome: resposta.data?.nome ?? corpo.nome,
+                        email: resposta.data?.email ?? corpo.email,
+                    });
+                }
             } else {
                 await api.post("/usuarios", {
                     ...corpo,
@@ -130,10 +164,11 @@ function CadastrarUsuario() {
                 });
             }
 
+            showSuccess(`Usuário ${modoEdicao ? "atualizado" : "cadastrado"} com sucesso.`);
             voltarParaLista();
         } catch (error) {
             console.error("Erro ao salvar usuário:", error);
-            setErroGeral(mensagemDeErro(error, modoEdicao));
+            showError(mensagemDeErro(error, modoEdicao));
         } finally {
             setSalvando(false);
         }
@@ -160,29 +195,36 @@ function CadastrarUsuario() {
 
                         <div className={baseStyles.generalGrid}>
                             <div className={baseStyles.column}>
-                                <Input
-                                    id="nome-usuario"
-                                    label="Nome:"
-                                    value={formulario.nome}
-                                    onChange={(event) => atualizar("nome", event.target.value)}
-                                    placeholder="Digite o nome completo"
-                                    maxLength={100}
-                                />
+                                <div className={styles.requiredField}>
+                                    <Input
+                                        id="nome-usuario"
+                                        label="Nome:"
+                                        value={formulario.nome}
+                                        onChange={(event) => atualizar("nome", event.target.value)}
+                                        placeholder="Digite o nome completo"
+                                        maxLength={100}
+                                        required
+                                    />
+                                </div>
                                 {erros.nome && <small className={styles.erroCampo}>{erros.nome}</small>}
 
-                                <Input
-                                    id="email-usuario"
-                                    label="E-mail:"
-                                    value={formulario.email}
-                                    onChange={(event) => atualizar("email", event.target.value)}
-                                    placeholder="Digite o e-mail de acesso"
-                                    maxLength={100}
-                                />
+                                <div className={styles.requiredField}>
+                                    <Input
+                                        id="email-usuario"
+                                        label="E-mail:"
+                                        type="email"
+                                        value={formulario.email}
+                                        onChange={(event) => atualizar("email", event.target.value)}
+                                        placeholder="Digite o e-mail de acesso"
+                                        maxLength={150}
+                                        required
+                                    />
+                                </div>
                                 {erros.email && <small className={styles.erroCampo}>{erros.email}</small>}
                             </div>
 
                             <div className={baseStyles.column}>
-                                <div className={styles.campo}>
+                                <div className={`${styles.campo} ${!modoEdicao ? styles.requiredField : ""}`}>
                                     <label htmlFor="senha-usuario">
                                         {modoEdicao ? "Nova senha:" : "Senha:"}
                                     </label>
@@ -193,6 +235,7 @@ function CadastrarUsuario() {
                                         autoComplete="new-password"
                                         maxLength={72}
                                         value={formulario.senha}
+                                        required={!modoEdicao}
                                         onChange={(event) => atualizar("senha", event.target.value)}
                                         placeholder={
                                             modoEdicao
@@ -209,7 +252,7 @@ function CadastrarUsuario() {
                                     </small>
                                 )}
 
-                                <div className={styles.campo}>
+                                <div className={`${styles.campo} ${!modoEdicao ? styles.requiredField : ""}`}>
                                     <label htmlFor="confirmacao-usuario">
                                         {modoEdicao ? "Confirmar nova senha:" : "Confirmar senha:"}
                                     </label>
@@ -220,6 +263,7 @@ function CadastrarUsuario() {
                                         autoComplete="new-password"
                                         maxLength={72}
                                         value={formulario.confirmacao}
+                                        required={!modoEdicao}
                                         onChange={(event) => atualizar("confirmacao", event.target.value)}
                                         placeholder="Repita a senha"
                                     />
@@ -254,7 +298,7 @@ function CadastrarUsuario() {
                     </section>
 
                     <footer className={`${baseStyles.footerActions} ${pecaStyles.footerActions}`}>
-                        <Button type="button" estilo="editar" onClick={voltarParaLista}>
+                        <Button type="button" estilo="editar" onClick={cancelar}>
                             Cancelar
                         </Button>
                         <Button type="submit" disabled={salvando}>
@@ -265,24 +309,6 @@ function CadastrarUsuario() {
                     </footer>
                 </form>
 
-                {erroGeral && (
-                    <div className={pecaStyles.errorOverlay} onClick={() => setErroGeral("")}>
-                        <div
-                            className={pecaStyles.errorPopup}
-                            onClick={(event) => event.stopPropagation()}
-                        >
-                            <ServerResponse
-                                type="error"
-                                title={
-                                    modoEdicao
-                                        ? "Falha ao editar o usuário"
-                                        : "Falha ao cadastrar o usuário"
-                                }
-                                message={erroGeral}
-                            />
-                        </div>
-                    </div>
-                )}
             </main>
         </div>
     );

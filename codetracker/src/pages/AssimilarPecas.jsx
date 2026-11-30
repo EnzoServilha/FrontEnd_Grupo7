@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../provider/api";
+import { voltarComFallback } from "../utils/navigation";
 import Button from "../components/Button";
 import Logo from "../components/Logo";
-import ServerResponse from "../components/ServerResponse";
+import { useFeedback } from "../components/FeedbackProvider";
 import AssimilarPecasForm from "../components/AssimilarPecasForm";
 import HelpButton from "../helpfeat/HelpButton";
 import baseStyles from "./CadastrarCliente.module.css";
@@ -23,11 +24,11 @@ const extrairLista = (dados) =>
 function AssimilarPecas() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { showError, showSuccess } = useFeedback();
   const item = location.state?.item ?? null;
 
   const [pendentes, setPendentes] = useState([]);
   const [idsJaSimilares, setIdsJaSimilares] = useState([]);
-  const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
 
   // Peças que já são similares, para não oferecê-las de novo
@@ -67,15 +68,14 @@ function AssimilarPecas() {
 
   const confirmar = async (event) => {
     event.preventDefault();
-    setErro("");
 
     if (!item?.id) {
-      setErro("Peça não informada. Volte e tente novamente.");
+      showError("Peça não informada. Volte e tente novamente.");
       return;
     }
 
     if (pendentes.length === 0) {
-      setErro("Adicione ao menos uma peça antes de confirmar.");
+      showError("Adicione ao menos uma peça antes de confirmar.");
       return;
     }
 
@@ -89,10 +89,11 @@ function AssimilarPecas() {
         setPendentes((atuais) => atuais.filter((atual) => atual.id !== pendente.id));
       }
 
-      navigate(-1);
+      showSuccess("Peças assimiladas com sucesso.");
+      voltarComFallback(navigate, "/pecas");
     } catch (error) {
       console.error("Erro ao assimilar peças:", error);
-      setErro(error?.response?.data?.message || "Não foi possível assimilar as peças.");
+      showError(error?.response?.data?.message || "Não foi possível assimilar as peças.");
     } finally {
       setSalvando(false);
     }
@@ -130,7 +131,7 @@ function AssimilarPecas() {
           </section>
 
           <footer className={`${baseStyles.footerActions} ${styles.footerActions}`}>
-            <Button type="button" estilo="editar" onClick={() => navigate(-1)}>
+            <Button type="button" estilo="editar" onClick={() => voltarComFallback(navigate, "/pecas")}>
               Cancelar
             </Button>
             <Button type="submit" disabled={salvando}>
@@ -139,17 +140,6 @@ function AssimilarPecas() {
           </footer>
         </form>
 
-        {erro && (
-          <div className={styles.errorOverlay} onClick={() => setErro("")}>
-            <div className={styles.errorPopup} onClick={(event) => event.stopPropagation()}>
-              <ServerResponse
-                type="error"
-                title="Falha ao assimilar as peças"
-                message={erro}
-              />
-            </div>
-          </div>
-        )}
       </main>
     </div>
   );

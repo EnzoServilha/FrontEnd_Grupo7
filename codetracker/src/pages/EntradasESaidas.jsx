@@ -5,6 +5,7 @@ import Filtro from "../components/Filtro";
 import Header from "../components/Header";
 import SearchBar from "../components/SearchBar";
 import TablePaginada from "../components/TablePaginada";
+import CopyTextButton from "../components/CopyTextButton";
 import styles from "./EntradasESaidas.module.css";
 
 const ITENS_POR_PAGINA = 10;
@@ -264,9 +265,7 @@ function EntradasESaidas() {
             item.Data,
             item.quantidade.toLocaleString("pt-BR"),
             item.Contato,
-            <button className={styles.nfBadge} type="button">
-                {item.NotaFiscal}
-            </button>,
+            <CopyTextButton value={item.NotaFiscal} />,
             <span className={styles.boldText}>{item.CodigoInterno}</span>,
             item.Total,
             item.Unitario,
@@ -458,18 +457,13 @@ function EntradasESaidas() {
                     <TablePaginada
                         columns={columns}
                         rows={rows}
+                        emptyMessage={carregando ? "Carregando entradas e saídas..." : "Nenhum item encontrado."}
                         selecionavel={false}
                         removerNaOrdenacao="R$"
                         itensPorPagina={ITENS_POR_PAGINA}
                         opcoesItensPorPagina={OPCOES_ITENS_POR_PAGINA}
                     />
 
-                    {carregando && (
-                        <p className={styles.tableMessage}>Carregando entradas e saídas...</p>
-                    )}
-                    {!carregando && rows.length === 0 && (
-                        <p className={styles.tableMessage}>Nenhum registro encontrado.</p>
-                    )}
                 </section>
             </main>
         </div>

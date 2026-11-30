@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../provider/api";
+import { voltarComFallback } from "../utils/navigation";
 import Button from "../components/Button";
 import Input from "../components/Input";
 import Logo from "../components/Logo";
@@ -23,6 +24,7 @@ import { useCep } from "../hooks/useCep";
 import { compararEndereco } from "../utils/endereco";
 import ConfirmarEndereco from "../components/ConfirmarEndereco";
 import { tratarTecladoFormulario } from "../utils/formulario";
+import { useFeedback } from "../components/FeedbackProvider";
 import HelpButton from "../helpfeat/HelpButton";
 
 const formularioInicial = {
@@ -161,6 +163,7 @@ function CampoTags({
                 <button
                   key={`${opcao.id ?? opcao.nome}-${index}`}
                   type="button"
+                  title={opcao.nome}
                   onMouseDown={(event) => {
                     event.preventDefault();
                     adicionar(opcao.nome);
@@ -208,6 +211,7 @@ function CampoTags({
             type="button"
             className={styles.tagChip}
             key={`${valor}-${index}`}
+            title={valor}
             aria-label={`Remover ${valor}`}
             onClick={() => onRemover(index)}
           >
@@ -270,6 +274,7 @@ function validarFornecedor(dados) {
 }
 
 function CadastrarFornecedor() {
+  const { showError, showSuccess } = useFeedback();
   const navigate = useNavigate();
   const location = useLocation();
   const fornecedorId = location.state?.fornecedorId ?? null;
@@ -344,7 +349,7 @@ function CadastrarFornecedor() {
         });
       } catch (error) {
         console.error("Erro ao carregar fornecedor para edição:", error);
-        alert(
+        showError(
           error?.response?.data?.message ||
           "Não foi possível carregar os dados do fornecedor para edição.",
         );
@@ -443,6 +448,19 @@ function CadastrarFornecedor() {
     });
   };
 
+  const cancelarCadastro = () => {
+    const retorno = location.state?.retornoPeca;
+
+    if (retorno) {
+      navigate(retorno.destino, { state: retorno.estado, replace: true });
+      return;
+    }
+
+    voltarComFallback(navigate, "/contatos", {
+      state: { tipoAtivo: "fornecedores" },
+    });
+  };
+
   const preencherEnderecoPeloCep = async () => {
     const cepConsultado = formulario.cep;
     const endereco = await buscarCep(cepConsultado);
@@ -538,6 +556,7 @@ function CadastrarFornecedor() {
         await api.post("/fornecedores", payloadFornecedor);
       }
 
+      showSuccess(`Fornecedor ${modoEdicao ? "atualizado" : "cadastrado"} com sucesso.`);
       voltarParaFornecedores();
     } catch (error) {
       console.error("Erro ao salvar fornecedor:", error);
@@ -554,7 +573,7 @@ function CadastrarFornecedor() {
         return;
       }
 
-      alert(
+      showError(
         error?.response?.data?.message ||
         `Não foi possível ${modoEdicao ? "atualizar" : "cadastrar"
         } o fornecedor. Verifique os dados e tente novamente.`,
@@ -707,11 +726,12 @@ function CadastrarFornecedor() {
                       <div className={styles.requiredField}>
                         <Input
                           id="nome-fornecedor"
-                          label="Nome (obrigatório):"
+                          label="Nome:"
                           value={formulario.nome}
                           onChange={atualizarCampo("nome")}
                           placeholder="Digite o nome do fornecedor"
                           maxLength={100}
+                          required
                           erro={erros.nome}
                         />
                       </div>
@@ -726,11 +746,12 @@ function CadastrarFornecedor() {
                       <div className={styles.requiredField}>
                         <Input
                           id="cnpj-fornecedor"
-                          label="CNPJ (obrigatório):"
+                          label="CNPJ:"
                           value={formulario.cnpj}
                           onChange={atualizarCampo("cnpj")}
                           placeholder="00.000.000/0000-00"
                           inputMode="text"
+                          required
                           erro={erros.cnpj}
                         />
                       </div>
@@ -940,7 +961,7 @@ function CadastrarFornecedor() {
               <Button
                 type="button"
                 estilo="editar"
-                onClick={() => voltarParaFornecedores()}
+                onClick={cancelarCadastro}
               >
                 {location.state?.retornoPeca ? "Voltar para peça" : "Cancelar"}
               </Button>
