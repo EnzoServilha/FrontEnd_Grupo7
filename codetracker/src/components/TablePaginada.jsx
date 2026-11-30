@@ -365,6 +365,16 @@ function TablePaginada(props) {
                         </tr>
                     </thead>
                     <tbody>
+                        {linhasVisiveis.length === 0 && (
+                            <tr>
+                                <td
+                                    className={styles.emptyState}
+                                    colSpan={props.columns.length + Number(selecionavel)}
+                                >
+                                    {props.emptyMessage ?? "Nenhum item encontrado."}
+                                </td>
+                            </tr>
+                        )}
                         {linhasVisiveis.map((linha) => {
                             const isSelected = selecionadas.includes(linha.id);
                             return (

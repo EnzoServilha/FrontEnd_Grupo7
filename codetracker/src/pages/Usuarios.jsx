@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../provider/api";
+import { useFeedback } from "../components/FeedbackProvider";
 import Button from "../components/Button";
 import Filtro from "../components/Filtro";
 import Header from "../components/Header";
+import Input from "../components/Input";
 import RegistroDelecao from "../components/RegistroDelecao";
 import SearchBar from "../components/SearchBar";
 import Table from "../components/Table";
 import styles from "./Usuarios.module.css";
+import { lerUsuarioSessao } from "../utils/auth";
+import { voltarComFallback } from "../utils/navigation";
 
 const placeholder = "---";
 
@@ -50,12 +54,15 @@ const columns = [
 // ids conforme o INSERT da tabela permissao
 const PERMISSAO_ID = { ROLE_ADMIN: 1, ROLE_USER: 2 };
 
-const lerUsuarioLogado = () => {
-  try {
-    return JSON.parse(localStorage.getItem("usuarioLogado")) ?? null;
-  } catch {
-    return null;
-  }
+const resolverPermissaoId = (usuario) => {
+  const permissaoId = Number(usuario?.permissaoId ?? usuario?.permissao?.id);
+  if (Number.isInteger(permissaoId) && permissaoId > 0) return permissaoId;
+
+  const cargoRole =
+    usuario?.permissao?.nome ?? usuario?.cargoRole ?? usuario?.role ?? usuario?.cargo;
+  if (cargoRole === "Admin") return PERMISSAO_ID.ROLE_ADMIN;
+  if (cargoRole === "Comum") return PERMISSAO_ID.ROLE_USER;
+  return PERMISSAO_ID[cargoRole] ?? null;
 };
 
 // Lê o dia direto da string para não perder um dia por causa do fuso horário
@@ -80,6 +87,7 @@ const normalizarUsuario = (usuario) => {
     id: usuario.id,
     nome: usuario.nome ?? placeholder,
     email: usuario.email ?? placeholder,
+    permissaoId: resolverPermissaoId(usuario),
     dataCadastro: formatarData(usuario.dataCadastro),
     dataIso: (String(usuario.dataCadastro ?? "").match(/^\d{4}-\d{2}-\d{2}/) ?? [""])[0],
     cargoRole,
@@ -91,14 +99,39 @@ const normalizarUsuario = (usuario) => {
 };
 
 function Usuarios() {
+  const { showError, showSuccess } = useFeedback();
   const navigate = useNavigate();
   const location = useLocation();
-  const usuarioLogado = useMemo(lerUsuarioLogado, []);
+  const usuarioLogado = useMemo(() => lerUsuarioSessao(), []);
   const isAdmin = usuarioLogado?.role === "ROLE_ADMIN";
+  const acessoConfirmadoNaNavegacao = location.state?.acessoConfirmado === true;
+
+  useEffect(() => {
+    if (!usuarioLogado?.email) navigate("/", { replace: true });
+  }, [navigate, usuarioLogado]);
+
+  useEffect(() => {
+    if (!acessoConfirmadoNaNavegacao) return;
+
+    navigate(`${location.pathname}${location.search}${location.hash}`, {
+      replace: true,
+      state: location.state?.tab ? { tab: location.state.tab } : null,
+    });
+  }, [
+    acessoConfirmadoNaNavegacao,
+    location.hash,
+    location.pathname,
+    location.search,
+    location.state,
+    navigate,
+  ]);
 
   const [usuarios, setUsuarios] = useState([]);
   const [meuUsuario, setMeuUsuario] = useState(null);
   const [carregando, setCarregando] = useState(false);
+  const [acessoVerificado, setAcessoVerificado] = useState(acessoConfirmadoNaNavegacao);
+  const [senhaConfirmacao, setSenhaConfirmacao] = useState("");
+  const [verificandoAcesso, setVerificandoAcesso] = useState(false);
   const [erroLista, setErroLista] = useState("");
   const [selecionados, setSelecionados] = useState([]);
   const [tabAtiva, setTabAtiva] = useState(
@@ -128,10 +161,11 @@ function Usuarios() {
   }, []);
 
   useEffect(() => {
-    if (isAdmin) carregarUsuarios();
-  }, [isAdmin, carregarUsuarios]);
+    if (isAdmin && acessoVerificado) carregarUsuarios();
+  }, [isAdmin, acessoVerificado, carregarUsuarios]);
 
   useEffect(() => {
+    if (!acessoVerificado) return undefined;
     let cancelado = false;
 
     api
@@ -144,7 +178,36 @@ function Usuarios() {
     return () => {
       cancelado = true;
     };
-  }, []);
+  }, [acessoVerificado]);
+
+  const verificarAcesso = async (event) => {
+    event.preventDefault();
+    if (!usuarioLogado?.email || !senhaConfirmacao) return;
+
+    try {
+      setVerificandoAcesso(true);
+      const resposta = await api.post("/usuarios/login", {
+        email: usuarioLogado.email,
+        senha: senhaConfirmacao,
+      });
+      const emailAutenticado = String(resposta?.data?.email ?? "").trim().toLowerCase();
+
+      if (emailAutenticado !== usuarioLogado.email.trim().toLowerCase()) {
+        showError("As credenciais não correspondem ao usuário conectado.", "Falha na confirmação");
+        return;
+      }
+
+      setSenhaConfirmacao("");
+      setAcessoVerificado(true);
+    } catch (error) {
+      console.error("Erro ao confirmar o acesso à tela de usuários:", error);
+      showError(mensagemDeErro(error, "Não foi possível confirmar suas credenciais."));
+    } finally {
+      setVerificandoAcesso(false);
+    }
+  };
+
+  const cancelarConfirmacao = () => voltarComFallback(navigate, "/dashboard");
 
   const usuariosNormalizados = useMemo(
     () => usuarios.map(normalizarUsuario),
@@ -190,10 +253,6 @@ function Usuarios() {
     </span>,
   ]);
 
-  const rowsExibidos = rows.length
-    ? rows
-    : [[placeholder, placeholder, placeholder, placeholder, placeholder]];
-
   // O Table só recarrega quando os ids mudam. Como trocar cargo/status não
   // muda os ids, esta chave (com o conteúdo) força o Table a remontar.
   const chaveTabela = usuariosFiltrados
@@ -226,7 +285,9 @@ function Usuarios() {
 
     if (falha) {
       console.error("Erro ao atualizar usuários:", falha.reason);
-      alert(mensagemDeErro(falha.reason, "Alguns usuários não puderam ser atualizados."));
+      showError(mensagemDeErro(falha.reason, "Alguns usuários não puderam ser atualizados."));
+    } else {
+      showSuccess("Usuários atualizados com sucesso.");
     }
 
     await carregarUsuarios();
@@ -247,7 +308,7 @@ function Usuarios() {
   const alternarStatusSelecionados = () => {
     if (selecionados.length === 0) return;
     if (selecionados.includes(1)) {
-      alert("O usuário com ID 01 não pode ser desativado.");
+      showError("O usuário com ID 01 não pode ser desativado.");
       return;
     }
     // TODO: gerar aqui o log de desativação.
@@ -265,7 +326,12 @@ function Usuarios() {
     navigate("/cadastrarUsuario", {
       state: {
         modoEdicao: true,
-        usuario: { id: usuario.id, nome: usuario.nome, email: usuario.email },
+        usuario: {
+          id: usuario.id,
+          nome: usuario.nome,
+          email: usuario.email,
+          permissaoId: resolverPermissaoId(usuario),
+        },
       },
     });
   };
@@ -282,7 +348,47 @@ function Usuarios() {
       <Header />
 
       <main className={styles.content}>
-        {isAdmin && (
+        {!acessoVerificado && (
+          <div className={styles.authOverlay}>
+            <form
+              className={styles.authDialog}
+              onSubmit={verificarAcesso}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="confirmar-acesso-titulo"
+            >
+              <h1 id="confirmar-acesso-titulo">Confirme sua identidade</h1>
+              <p>Informe as credenciais da conta conectada para acessar Usuários.</p>
+              <Input
+                label="Email"
+                type="email"
+                value={usuarioLogado?.email ?? ""}
+                readOnly
+                autoComplete="username"
+                required
+              />
+              <Input
+                label="Senha"
+                type="password"
+                value={senhaConfirmacao}
+                onChange={(event) => setSenhaConfirmacao(event.target.value)}
+                autoComplete="current-password"
+                required
+                autoFocus
+              />
+              <div className={styles.authActions}>
+                <Button type="button" estilo="editar" onClick={cancelarConfirmacao}>
+                  Cancelar
+                </Button>
+                <Button type="submit" disabled={verificandoAcesso || !usuarioLogado?.email}>
+                  {verificandoAcesso ? "Verificando..." : "Confirmar"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {acessoVerificado && isAdmin && (
           <div className={styles.tabs} role="tablist" aria-label="Seções de usuários">
             {tabs.map(([valor, label]) => (
               <button
@@ -302,9 +408,9 @@ function Usuarios() {
           </div>
         )}
 
-        {isAdmin && tabAtiva === "delecao" ? (
+        {acessoVerificado && isAdmin && tabAtiva === "delecao" ? (
           <RegistroDelecao usuarios={usuariosNormalizados} />
-        ) : mostrarMeuUsuario ? (
+        ) : acessoVerificado && mostrarMeuUsuario ? (
           <section className={styles.card} aria-label="Meu usuário">
             <div className={styles.cardTitle}>
               <h1>Meu Usuário</h1>
@@ -326,7 +432,7 @@ function Usuarios() {
               <span>Email: {meuUsuario?.email ?? usuarioLogado?.email ?? placeholder}</span>
             </div>
           </section>
-        ) : (
+        ) : acessoVerificado ? (
           <>
             <section className={styles.toolbar} aria-label="Ações dos usuários">
               <div className={styles.searchActions}>
@@ -495,18 +601,18 @@ function Usuarios() {
 
             <section className={styles.tableSection} aria-label="Lista de usuários">
               {erroLista && <p role="alert">{erroLista}</p>}
-              {carregando && <p>Carregando usuários...</p>}
               <Table
                 key={chaveTabela}
                 columns={columns}
-                rows={rowsExibidos}
+                rows={rows}
                 rowIds={rowIds}
+                emptyMessage={carregando ? "Carregando usuários..." : "Nenhum item encontrado."}
                 selecionavel={rows.length > 0}
                 onSelectionChange={setSelecionados}
               />
             </section>
           </>
-        )}
+        ) : null}
       </main>
     </div>
   );

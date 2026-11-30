@@ -10,6 +10,50 @@
   padding: 24px 32px 32px;
 }
 
+.authOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.48);
+}
+
+.authDialog {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(420px, 100%);
+  padding: 28px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+}
+
+.authDialog h1 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 22px;
+}
+
+.authDialog p {
+  margin: 0;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.authActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.authActions>button {
+  min-width: 120px;
+}
+
 .tabs {
   display: flex;
   gap: 4px;

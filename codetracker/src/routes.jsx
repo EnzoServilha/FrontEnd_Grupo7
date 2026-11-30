@@ -1,4 +1,5 @@
 import { createBrowserRouter, Outlet } from "react-router-dom";
+import RequireAuth from "./components/RequireAuth";
 import HelpPopup from "./helpfeat/HelpPopup"; import Login from "./pages/Login";
 import ContaInativa from "./pages/ContaInativa";
 import Dashboard from "./pages/Dashboard";
@@ -121,6 +122,10 @@ const pageRoutes = [
   },
 ];
 
+const rotasPublicas = new Set(["/", "/inativa", "*"]);
+const rotasProtegidas = pageRoutes.filter(({ path }) => !rotasPublicas.has(path));
+const rotasSemAutenticacao = pageRoutes.filter(({ path }) => rotasPublicas.has(path));
+
 export const routes = createBrowserRouter([
   {
     element: (
@@ -129,6 +134,12 @@ export const routes = createBrowserRouter([
         <HelpPopup />
       </>
     ),
-    children: pageRoutes,
+    children: [
+      ...rotasSemAutenticacao,
+      {
+        element: <RequireAuth />,
+        children: rotasProtegidas,
+      },
+    ],
   },
 ]);

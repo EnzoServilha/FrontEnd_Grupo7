@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import styles from "./Header.module.css";
 import HelpButton from "../helpfeat/HelpButton";
+import { lerUsuarioSessao, limparUsuarioSessao } from "../utils/auth";
 
 // Rota da tela de login (ajuste se a sua for outra)
 const ROTA_LOGIN = "/";
@@ -12,17 +13,6 @@ const URL_LOGOUT = "http://localhost:8080/usuarios/logout";
 
 // Nome(s) do cookie que guarda o token (ajuste para o nome real)
 const COOKIES_DA_SESSAO = ["authToken", "token", "jwt"];
-
-// Chaves de sessão guardadas no navegador, além do cookie
-const CHAVES_DA_SESSAO = ["usuarioLogado", "authToken"];
-
-function lerUsuarioLogado() {
-  try {
-    return JSON.parse(localStorage.getItem("usuarioLogado")) ?? null;
-  } catch {
-    return null;
-  }
-}
 
 // Apaga o cookie com e sem domain, para casar com a forma como foi criado.
 // O path precisa ser o mesmo usado na criação ("/" na maioria dos casos).
@@ -35,7 +25,7 @@ function apagarCookie(nome) {
 function Header() {
   const location = useLocation();
   const navigate = useNavigate();
-  const [usuario] = useState(lerUsuarioLogado);
+  const [usuario] = useState(lerUsuarioSessao);
   const ehAdmin = usuario?.role === "ROLE_ADMIN";
 
   const navItems = [
@@ -66,11 +56,7 @@ function Header() {
       // Cookies acessíveis pelo JavaScript
       COOKIES_DA_SESSAO.forEach(apagarCookie);
 
-      // Storage
-      CHAVES_DA_SESSAO.forEach((chave) => {
-        localStorage.removeItem(chave);
-        sessionStorage.removeItem(chave);
-      });
+      limparUsuarioSessao();
 
       // replace: o botão "voltar" do navegador não leva de volta às telas protegidas
       navigate(ROTA_LOGIN, { replace: true });

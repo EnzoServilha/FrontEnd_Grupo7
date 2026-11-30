@@ -94,6 +94,25 @@
   font-weight: 700;
 }
 
+.observationBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  margin-top: 16px;
+}
+
+.observationValue {
+  box-sizing: border-box;
+  min-height: 80px;
+  margin: 0;
+  padding: 8px 0;
+  color: #334155;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .copyContent {
   display: inline-flex;
   align-items: center;

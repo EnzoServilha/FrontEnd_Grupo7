@@ -71,6 +71,13 @@
   white-space: nowrap;
 }
 
+.custom-table td.emptyState {
+  padding: 32px 16px;
+  color: #64748b;
+  text-align: center;
+  white-space: normal;
+}
+
 .selected-row td {
   background-color: #e9f2fc !important;
 }

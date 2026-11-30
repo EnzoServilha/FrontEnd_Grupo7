@@ -2,18 +2,20 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Logo from "../components/Logo";
 import Button from "../components/Button";
+import { useFeedback } from "../components/FeedbackProvider";
 import { api } from "../provider/api";
+import { voltarComFallback } from "../utils/navigation";
 import styles from "./CadastrarPeriodo.module.css";
 
 function CadastrarPeriodo() {
     const navigate = useNavigate();
+    const { showError, showSuccess } = useFeedback();
     const [etapa, setEtapa] = useState(1);
     const [anotacao, setAnotacao] = useState("");
 
     const [numeroProximoPeriodo, setNumeroProximoPeriodo] = useState("---");
     const [quantidadePecas, setQuantidadePecas] = useState("0");
     const [carregando, setCarregando] = useState(true);
-    const [erro, setErro] = useState("");
 
     // Carrega o resumo do período atual / estoque ao abrir a tela
     useEffect(() => {
@@ -37,23 +39,22 @@ function CadastrarPeriodo() {
                 setQuantidadePecas(totalPecas.toLocaleString("pt-BR"));
             } catch (err) {
                 console.error("Erro ao carregar dados para o novo período:", err);
-                setErro("Não foi possível carregar os dados do estoque atual.");
+                showError("Não foi possível carregar os dados do estoque atual.");
             } finally {
                 setCarregando(false);
             }
         }
 
         carregarDadosResumo();
-    }, []);
+    }, [showError]);
 
     function cancelar() {
-        navigate("/periodo");
+        voltarComFallback(navigate, "/periodo");
     }
 
     async function confirmar() {
         try {
             setCarregando(true);
-            setErro("");
 
             // Chama o endpoint PUT /periodos/fechar do seu backend,
             // passando a descrição do novo período via RequestParam
@@ -63,10 +64,11 @@ function CadastrarPeriodo() {
                 params: { descricaoNovoPeriodo: descricao }
             });
 
+            showSuccess("Período fechado com sucesso.");
             navigate("/periodo");
         } catch (err) {
             console.error("Erro ao fechar/criar período:", err);
-            setErro(
+            showError(
                 err?.response?.data?.message ||
                 "Não foi possível concluir o fechamento do período."
             );
@@ -81,12 +83,6 @@ function CadastrarPeriodo() {
             <header className={styles.topo}>
                 <Logo />
             </header>
-
-            {erro && (
-                <div style={{ color: "#dc2626", textAlign: "center", margin: "10px 0", fontWeight: 600 }}>
-                    {erro}
-                </div>
-            )}
 
             {etapa < 3 && (
                 <main className={styles.conteudo}>

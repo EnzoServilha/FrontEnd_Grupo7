@@ -180,6 +180,16 @@ function Table(props) {
           </tr>
         </thead>
         <tbody>
+          {linhas.length === 0 && (
+            <tr>
+              <td
+                className={styles.emptyState}
+                colSpan={props.columns.length + Number(selecionavel)}
+              >
+                {props.emptyMessage ?? "Nenhum item encontrado."}
+              </td>
+            </tr>
+          )}
           {linhas.map((linha) => {
             const isSelected = selecionadas.includes(linha.id);
             return (

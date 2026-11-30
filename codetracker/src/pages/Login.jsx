@@ -3,14 +3,16 @@ import Input from "../components/Input";
 import Button from "../components/Button";
 import styles from "./Login.module.css";
 import Logo from "../components/Logo";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../provider/api";
-import ServerResponse from "../components/ServerResponse";
+import { useFeedback } from "../components/FeedbackProvider";
+import { salvarUsuarioSessao } from "../utils/auth";
 
 function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { showError } = useFeedback();
   const [form, setForm] = useState({ email: "", senha: "" });
-  const [erro, setErro] = useState("");
   const [carregando, setCarregando] = useState(false);
 
   function handleChange(campo) {
@@ -24,7 +26,6 @@ function Login() {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    setErro("");
     setCarregando(true);
 
     try {
@@ -34,39 +35,41 @@ function Login() {
       });
 
       const usuario = resposta?.data ?? {};
+      const usuarioId = usuario.userId ?? usuario.id;
 
-      if (usuario?.email) {
-
-        try {
-          const respostaCompleta = await api.get(`/usuarios/${usuario.userId}`)
-
-          const role = respostaCompleta?.data.permissao.nome ?? {}
-
-          let jsonUsuario = {
-            "nome": usuario.nome,
-            "email": usuario.email,
-            "role": role
-          }
-
-          localStorage.setItem("usuarioLogado", JSON.stringify(jsonUsuario));
-
-        } catch (error) {
-          const mensagem2 =
-            error?.response?.data?.message ||
-            error?.response?.data?.error ||
-            "Não foi possível realizar o login. Verifique suas credenciais.";
-          setErro(mensagem2);
-        }
+      if (!usuario.email || usuarioId == null) {
+        showError("A resposta do login não contém os dados necessários.", "Falha no login");
+        return;
       }
 
-      navigate("/dashboard");
+      let role;
+      try {
+        const respostaCompleta = await api.get(`/usuarios/${usuarioId}`);
+        role = respostaCompleta?.data?.permissao?.nome ?? null;
+      } catch (error) {
+        const mensagem =
+          error?.response?.data?.message ||
+          error?.response?.data?.error ||
+          "Não foi possível carregar os dados da conta.";
+        showError(mensagem, "Falha no login");
+        return;
+      }
+
+      salvarUsuarioSessao({
+        nome: usuario.nome,
+        email: usuario.email,
+        role,
+      });
+
+      const destino = location.state?.from?.pathname;
+      navigate(destino && destino !== "/" ? destino : "/dashboard", { replace: true });
     } catch (error) {
       const mensagem =
         error?.response?.data?.message ||
         error?.response?.data?.error ||
         "Não foi possível realizar o login. Verifique suas credenciais.";
 
-      setErro(mensagem);
+      showError(mensagem, "Falha no login");
     } finally {
       setCarregando(false);
     }
@@ -115,14 +118,6 @@ function Login() {
             />
           </div>
 
-
-          {erro && (
-            <ServerResponse
-              type="error"
-              title="Falha no login"
-              message={erro}
-            />
-          )}
 
           <div className={styles.buttonContainer}>
             <Button type="submit" disabled={carregando}>

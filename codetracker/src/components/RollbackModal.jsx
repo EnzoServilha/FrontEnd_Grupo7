@@ -31,9 +31,8 @@ function RollbackModal({ isOpen, onClose, onConfirm, carregando = false }) {
                 </h2>
 
                 <p id="rollback-mensagem" className={styles.mensagem}>
-                    Ao realizar a ação você voltará para o período anterior, todas as
-                    peças e pedidos realizados nesse período serão esquecidos pelo
-                    sistema.
+                    Ao confirmar, o período atual será removido e o período anterior
+                    será reaberto.
                 </p>
 
                 <div className={styles.acoes}>

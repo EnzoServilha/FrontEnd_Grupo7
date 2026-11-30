@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../provider/api";
+import { useFeedback } from "../components/FeedbackProvider";
 import Header from "../components/Header";
 import Button from "../components/Button";
 import Kpi from "../components/Kpi";
@@ -9,6 +10,8 @@ import Table from "../components/Table";
 import SearchBar from "../components/SearchBar";
 import DeleteModal from "../components/DeleteModal";
 import ServerResponse from "../components/ServerResponse";
+import CopyTextButton from "../components/CopyTextButton";
+import { voltarComFallback } from "../utils/navigation";
 import styles from "./VerMaisCliente.module.css";
 import detailStyles from "./VerMaisFornecedor.module.css";
 
@@ -62,6 +65,7 @@ const camposDaBusca = (mov, campo) => {
 };
 
 const colunas = [
+  { name: "Tipo", ordena: false, tipo: "string" },
   { name: "Status", ordena: true, tipo: "string" },
   { name: "Valor Total", ordena: true, tipo: "number" },
   { name: "Preço do Frete", ordena: true, tipo: "number" },
@@ -74,10 +78,10 @@ const colunas = [
   { name: "Qtd. Dias Previsto", ordena: true, tipo: "number" },
   { name: "Qtd. Dias Real", ordena: true, tipo: "number" },
   { name: "Nº Nota Fiscal", ordena: true, tipo: "string" },
-  { name: "Ações", ordena: false, tipo: "string" },
 ];
 
 function VerMaisCliente() {
+  const { showError, showSuccess } = useFeedback();
   const navigate = useNavigate();
   const location = useLocation();
   const id = Number(
@@ -98,7 +102,6 @@ function VerMaisCliente() {
   const [dataFim, setDataFim] = useState("");
   const [modalExcluirAberto, setModalExcluirAberto] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
-  const [erroExclusao, setErroExclusao] = useState("");
   const exclusaoEmAndamento = useRef(false);
   const carregando = clienteId !== null && dados?.id !== clienteId;
   const cliente = dados?.id === clienteId ? dados.cliente : null;
@@ -158,19 +161,22 @@ function VerMaisCliente() {
     setDados(null);
     setTentativa((valor) => valor + 1);
   };
-  const voltar = () => navigate("/contatos", { state: { tipoAtivo: "clientes" } });
+  const voltar = () =>
+    voltarComFallback(navigate, "/contatos", {
+      state: { tipoAtivo: "clientes" },
+    });
 
   const desativar = async () => {
     if (exclusaoEmAndamento.current || !cliente) return;
     exclusaoEmAndamento.current = true;
     setExcluindo(true);
-    setErroExclusao("");
     try {
       await api.patch(`/clientes/${clienteId}/desativacao`);
+      showSuccess("Cliente desativado com sucesso.");
       voltar();
     } catch (erro) {
       console.error("Erro ao desativar cliente:", erro);
-      setErroExclusao(mensagemErro(erro, "Não foi possível desativar o cliente. Verifique sua permissão e tente novamente."));
+      showError(mensagemErro(erro, "Não foi possível desativar o cliente. Verifique sua permissão e tente novamente."));
     } finally {
       exclusaoEmAndamento.current = false;
       setExcluindo(false);
@@ -224,15 +230,27 @@ function VerMaisCliente() {
   const linhas = vendasFiltradas.map((mov) => ({
     id: mov.id,
     cells: [
+      <button
+        type="button"
+        className={styles.tableLink}
+        title="Abrir pedido"
+        aria-label={`Abrir pedido ${mov.id}`}
+        disabled={!mov.id}
+        onClick={() =>
+          navigate(`/verMaisPedido?id=${mov.id}`, {
+            state: { id: mov.id, pedido: { id: mov.id } },
+          })
+        }
+      >
+        Saída
+      </button>,
       texto(mov.status?.nome), moeda(mov.valorTotal),
       moeda(mov.precoFrete), moeda(mov.totalGastoImpostos), moeda(mov.precoProdutos),
       texto(mov.qtdItens), dataFormatada(mov.dataEntrega), dataFormatada(mov.dataEntregaPrevista),
       dataFormatada(mov.dataMovimentacao),
       dia(mov.dataEntregaPrevista) === null ? placeholder : texto(mov.qtdDiasPrevistos),
       dia(mov.dataEntrega) === null ? placeholder : texto(mov.qtdDiasReal),
-      texto(mov.numeroNotaFiscal),
-      <Button key={mov.id} estilo="verMais" onClick={() =>
-        navigate("/verMaisPedido", { state: { pedido: mov } })}>Ver Mais</Button>,
+      <CopyTextButton key={`nota-${mov.id}`} value={mov.numeroNotaFiscal} />,
     ],
   }));
   const endereco = cliente?.endereco;
@@ -258,8 +276,6 @@ function VerMaisCliente() {
               onClick={() => setModalExcluirAberto(true)}>{excluindo ? "Desativando..." : "Deletar"}</Button>
           </div>
         </div>
-        {erroExclusao && <div role="alert"><ServerResponse type="error"
-          title="Falha ao desativar cliente" message={erroExclusao} /></div>}
         {clienteId === null ? (
           <ServerResponse type="error" title="Cliente não informado"
             message="Selecione um cliente na tela de contatos para visualizar os detalhes." />
@@ -414,12 +430,15 @@ function VerMaisCliente() {
                 {dados.erroHistorico ? (
                   <div role="alert"><ServerResponse type="error" title="Falha ao carregar histórico"
                     message={dados.erroHistorico} onRetry={tentarNovamente} /></div>
-                ) : linhas.length ? (
-                  <div className={`${styles.tableWrapper} ${detailStyles.table}`}>
-                    <Table columns={colunas} rows={linhas} selecionavel={false} removerNaOrdenacao="R$" />
-                  </div>
                 ) : (
-                  <p role="status">{vendas.length ? "Nenhuma venda corresponde aos filtros." : "Nenhuma venda encontrada para este cliente."}</p>
+                  <div className={`${styles.tableWrapper} ${detailStyles.table}`}>
+                    <Table
+                      columns={colunas}
+                      rows={linhas}
+                      selecionavel={false}
+                      removerNaOrdenacao="R$"
+                    />
+                  </div>
                 )}
               </section>
             </div>

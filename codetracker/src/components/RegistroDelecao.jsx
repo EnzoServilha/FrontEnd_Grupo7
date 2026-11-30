@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../provider/api";
+import { useFeedback } from "./FeedbackProvider";
 import Table from "./Table";
 import styles from "./RegistroDelecao.module.css";
 
@@ -55,6 +56,7 @@ const idDoResponsavel = (registro) => {
 };
 
 function RegistroDelecao({ usuarios = [] }) {
+    const { showError, showSuccess } = useFeedback();
     const [aba, setAba] = useState("itens");
     const [registros, setRegistros] = useState([]);
     const [periodoInicio, setPeriodoInicio] = useState(null);
@@ -118,9 +120,10 @@ function RegistroDelecao({ usuarios = [] }) {
         try {
             await api.patch(`${entidade.rota}/${registro.id}/reativacao`);
             setRegistros((atuais) => atuais.filter((r) => r.id !== registro.id));
+            showSuccess("Registro reativado com sucesso.");
         } catch (error) {
             console.error("Erro ao reativar:", error);
-            setErro(mensagemDeErro(error, "Não foi possível reativar o registro."));
+            showError(mensagemDeErro(error, "Não foi possível reativar o registro."));
         } finally {
             setReativandoId(null);
         }
