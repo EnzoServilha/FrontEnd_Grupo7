@@ -357,6 +357,8 @@ function VerMaisPecas() {
           marca: normalizarTexto(item.marca),
           anoFabricacao: normalizarTexto(item.ano ?? item.anoFabricacao),
           localizacao: normalizarTexto(item.localizacao),
+          ncm: normalizarTexto(item.ncm),
+          inscricaoNacional: normalizarTexto(item.inscricaoNacional),
           dataCadastro: formatarData(item.dataCadastro),
           descricao: normalizarTexto(item.descricao),
         });
@@ -393,6 +395,8 @@ function VerMaisPecas() {
           marca: placeholder,
           anoFabricacao: placeholder,
           localizacao: placeholder,
+          ncm: placeholder,
+          inscricaoNacional: placeholder,
           dataCadastro: placeholder,
           descricao: placeholder,
         });
@@ -676,6 +680,14 @@ function VerMaisPecas() {
                     <div>
                       <strong>Localização:</strong>
                       <p>{peca?.localizacao}</p>
+                    </div>
+                    <div>
+                      <strong>NCM:</strong>
+                      <p>{peca?.ncm}</p>
+                    </div>
+                    <div>
+                      <strong>Inscrição Nacional:</strong>
+                      <p>{peca?.inscricaoNacional}</p>
                     </div>
                     <div>
                       <strong>Quantidade em Estoque:</strong>

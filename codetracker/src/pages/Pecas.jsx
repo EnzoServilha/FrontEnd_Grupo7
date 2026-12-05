@@ -18,6 +18,8 @@ const camposBusca = [
   ["codigo", "Código interno/associado"],
   ["localizacao", "Localização"],
   ["marca", "Marca"],
+  ["ncm", "NCM"],
+  ["inscricaoNacional", "Inscrição Nacional"],
 ];
 
 const TAMANHO_CARGA = 1000;
@@ -125,6 +127,10 @@ async function buscarItens({ termo, campoBusca, filtros, ordenacao }) {
 
   if (campoBusca === "localizacao") return buscar({ localizacao: termo });
   if (campoBusca === "marca") return buscar({ marca: termo });
+  if (campoBusca === "ncm") return buscar({ ncm: termo });
+  if (campoBusca === "inscricaoNacional") {
+    return buscar({ inscricaoNacional: termo });
+  }
 
   // Código interno OU associado: duas consultas, unidas por id
   const resultados = await Promise.allSettled([
@@ -174,6 +180,8 @@ const normalizarPeca = (item, quantidadeMovimentacao = null) => {
     codigosAssociados,
     quantidade: quantidade ?? "---",
     localizacao: valorPadrao(item?.localizacao),
+    ncm: valorPadrao(item?.ncm),
+    inscricaoNacional: valorPadrao(item?.inscricaoNacional),
     precoCompra: valorPadrao(item?.precoCompra, "---"),
     precoVenda: valorPadrao(item?.precoVenda, "---"),
     marca: valorPadrao(item?.marca),
@@ -448,6 +456,8 @@ function Pecas() {
     { name: "Código Interno", ordena: false, tipo: "string" },
     { name: "Quantidade em Estoque", ordena: true, tipo: "number" }, // sempre local
     { name: "Localização", ordena: false, tipo: "string" },
+    { name: "NCM", ordena: false, tipo: "string" },
+    { name: "Inscrição Nacional", ordena: false, tipo: "string" },
     { name: "Preço Médio de Compra", ordena: true, tipo: "number", campoOrdenacao: campoOrdenacao("precoCompra") },
     { name: "Preço Médio de Venda", ordena: true, tipo: "number", campoOrdenacao: campoOrdenacao("precoVenda") },
     { name: "Marca", ordena: false, tipo: "string" },
@@ -476,6 +486,8 @@ function Pecas() {
           {peca.quantidade.toLocaleString("pt-BR")} unidades
         </span>,
         peca.localizacao,
+        peca.ncm,
+        peca.inscricaoNacional,
         <PrecoMedioCelula
           itemId={peca.id}
           value={peca.precoCompra}

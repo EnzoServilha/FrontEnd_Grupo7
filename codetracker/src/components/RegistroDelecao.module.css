@@ -26,13 +26,10 @@
     border-bottom-color: #2563eb !important;
 }
 
-.aviso {
-    margin: 0;
-    padding: 10px 14px;
-    border-radius: 8px;
-    background: #fff8e1;
-    color: #8a6100;
-    font-size: 0.9rem;
+.limiteAviso {
+    margin: -8px 0 0;
+    color: #64748b;
+    font-size: 12px;
 }
 
 .erro {
