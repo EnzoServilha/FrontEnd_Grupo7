@@ -152,12 +152,9 @@ function RegistroDelecao({ usuarios = [] }) {
                 ))}
             </div>
 
-            {!temData && registros.length > 0 && (
-                <p className={styles.aviso}>
-                    Exibindo todos os registros atualmente desativados. O filtro por período
-                    fica disponível quando o sistema passar a registrar a data da desativação.
-                </p>
-            )}
+            <p className={styles.limiteAviso}>
+                Exibindo no máximo os 100 registros desativados mais recentes.
+            </p>
 
             {erro && <p role="alert" className={styles.erro}>{erro}</p>}
             {carregando && <p>Carregando registros...</p>}
