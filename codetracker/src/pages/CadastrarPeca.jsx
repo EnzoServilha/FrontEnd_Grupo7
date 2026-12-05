@@ -19,6 +19,8 @@ const formularioInicial = {
   marca: "",
   codigoInterno: "",
   localizacao: "",
+  ncm: "",
+  inscricaoNacional: "",
   descricao: "",
 };
 
@@ -64,6 +66,8 @@ const normalizarItemEdicao = (item) => {
       marca: item.marca ?? "",
       codigoInterno: item.codigoInterno ?? "",
       localizacao: item.localizacao ?? "",
+      ncm: item.ncm ?? "",
+      inscricaoNacional: item.inscricaoNacional ?? "",
       descricao: item.descricao ?? "",
     },
     codigosAssociados,
@@ -75,6 +79,8 @@ const camposPeca = [
   ["ano", "ano-peca", 1],
   ["marca", "marca-peca", 1],
   ["codigoInterno", "codigo-interno-peca", 1],
+  ["ncm", "ncm-peca", 1],
+  ["inscricaoNacional", "inscricao-nacional-peca", 1],
   ["localizacao", "localizacao-peca", 1],
 ];
 
@@ -97,6 +103,13 @@ function validarPeca(dados) {
   if (localizacao.length > 100) {
     erros.localizacao =
       "A localização deve ter até 100 caracteres.";
+  }
+  if (String(dados.ncm ?? "").length > 20) {
+    erros.ncm = "O NCM deve ter até 20 caracteres.";
+  }
+  if (String(dados.inscricaoNacional ?? "").length > 20) {
+    erros.inscricaoNacional =
+      "A inscrição nacional deve ter até 20 caracteres.";
   }
   if (ano && !/^[1-9]\d{3}$/.test(ano)) {
     erros.ano =
@@ -345,6 +358,8 @@ function CadastrarPeca() {
           : Number(formulario.ano),
       descricao: formulario.descricao.trim() || null,
       localizacao: formulario.localizacao.trim() || null,
+      ncm: formulario.ncm.trim() || null,
+      inscricaoNacional: formulario.inscricaoNacional.trim() || null,
       dataCadastro: dataCadastroOriginal ?? new Date().toISOString(),
       codigosAssociadosIds: [...new Set(
         codigosAssociados
@@ -563,6 +578,24 @@ function CadastrarPeca() {
                     </div>
 
                     <div className={baseStyles.column}>
+                      <Input
+                        id="ncm-peca"
+                        label="NCM:"
+                        value={formulario.ncm}
+                        onChange={atualizarCampo("ncm")}
+                        placeholder="Digite o NCM"
+                        maxLength={20}
+                        erro={erros.ncm}
+                      />
+                      <Input
+                        id="inscricao-nacional-peca"
+                        label="Inscrição Nacional:"
+                        value={formulario.inscricaoNacional}
+                        onChange={atualizarCampo("inscricaoNacional")}
+                        placeholder="Digite a inscrição nacional"
+                        maxLength={20}
+                        erro={erros.inscricaoNacional}
+                      />
                       <Input
                         id="localizacao-peca"
                         label="Localização:"

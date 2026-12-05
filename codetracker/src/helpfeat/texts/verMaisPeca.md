@@ -1,4 +1,4 @@
-Esta tela reúne os **detalhes de uma peça** do catálogo. Confira o código interno e a identificação do item antes de consultar o histórico.
+Esta tela reúne os **detalhes de uma peça** do catálogo, incluindo NCM e inscrição nacional quando informados. Confira o código interno e a identificação do item antes de consultar o histórico.
 
 ### Consultar referências e movimentações
 
