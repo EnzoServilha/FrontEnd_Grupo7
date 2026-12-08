@@ -6,4 +6,4 @@ Em **Códigos Associados**, você encontra referências usadas por clientes ou f
 
 Em **Peças Similares**, consulte os itens relacionados. Confirme aplicação e medidas antes de usar um deles como substituto.
 
-As ações de adicionar código e assimilar peças abrem telas separadas. Nesta versão, os botões de edição e exclusão dos detalhes ainda não completam essas operações.
+As ações de adicionar código e assimilar peças abrem telas separadas.

@@ -6,4 +6,4 @@ Em **Informações Gerais**, informe o **código interno**, que é obrigatório.
 
 Use **Códigos Associados** para montar uma lista de referências usadas por clientes ou fornecedores. Em **Assimilar Peças**, você pode listar códigos de itens similares. Confirme a compatibilidade antes de usar um item como substituto.
 
-Revise os dados e clique em **Cadastrar**. Se quiser sair sem enviar, use **Cancelar**. Nesta versão, somente as **informações gerais** são salvas; os vínculos com códigos e peças similares ainda não são gravados pelo formulário.
+Revise os dados e clique em **Cadastrar**. Se quiser sair sem enviar, use **Cancelar**.

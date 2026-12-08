@@ -9,12 +9,12 @@ Esta é a área de **Pedidos**. As abas organizam os registros por tipo:
 
 Use a busca para pesquisar em todos os campos ou escolher **tipo**, **status** ou **data do pedido**. O filtro de status limita a lista à situação selecionada.
 
-Clique no identificador do pedido para ver seus detalhes e itens. Com um único pedido marcado, **Editar** também abre os detalhes. O formulário de edição ainda não está disponível.
+Clique no identificador do pedido para ver seus detalhes e itens. Com um único pedido marcado, **Editar** também abre os detalhes.
 
 ### Adicionar ou alterar pedidos
 
-**Adicionar** abre o formulário, que oferece **Compra** e **Cotação**. A listagem também mostra a aba Vendas, mas o formulário atual não cadastra vendas.
+**Adicionar** abre o formulário, que oferece **Compra** e **Cotação**.
 
-Confira as caixas marcadas antes de usar **Alterar Status** ou **Deletar**. **Alterar Status** muda apenas a lista. **Deletar** solicita o cancelamento ao servidor, que só aceita cancelar pedidos pendentes. O registro não é apagado.
+Confira as caixas marcadas antes de usar **Alterar Status** ou **Deletar**.
 
 Se não encontrar um pedido, volte a **Todos** e limpe a busca e o filtro. Uma falha ao carregar o período também pode deixar a lista vazia.
