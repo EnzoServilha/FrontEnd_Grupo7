@@ -317,7 +317,7 @@ function TablePaginada(props) {
                     <thead>
                         <tr>
                             {selecionavel && (
-                                <th>
+                                <th className={styles.selectionColumn}>
                                     <input
                                         className={styles["custom-checkbox"]}
                                         type="checkbox"
@@ -383,7 +383,7 @@ function TablePaginada(props) {
                                     className={isSelected ? styles["selected-row"] : ""}
                                 >
                                     {selecionavel && (
-                                        <td>
+                                        <td className={styles.selectionColumn}>
                                             <input
                                                 className={styles["custom-checkbox"]}
                                                 type="checkbox"

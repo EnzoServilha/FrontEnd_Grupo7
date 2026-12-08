@@ -353,7 +353,7 @@ function interpretarConflitoVenda(mensagemBack, itens) {
  * onSelecionar: (contato | null) => void
  */
 function BuscaContato({
-  id, rotulo, tipo, selecionado, onSelecionar, placeholder, erro = "",  onLimparErro,
+  id, rotulo, tipo, selecionado, onSelecionar, placeholder, erro = "", onLimparErro,
 }) {
   const [busca, setBusca] = useState(selecionado?.nome ?? "");
   const [sugestoes, setSugestoes] = useState([]);
@@ -1398,14 +1398,14 @@ function CadastrarPedido() {
                 {erro && <p className={styles.errorMessage}>{erro}</p>}
 
                 <div className={styles.cardActionsRight}>
-                  <div style={{ display: "flex", gap: "12px", justifyContent: "flex-end" }}>
-                    <Button type="button" estilo="cinza" onClick={() => voltarComFallback(navigate, "/pedidos")}>
-                      Cancelar
-                    </Button>
-                    <Button type="button" estilo="editar" onClick={avancarParaPecas}>
-                      Próximo
-                    </Button>
-                  </div>
+                  <Button
+                    type="button"
+                    estilo="editar"
+                    onClick={avancarParaPecas}
+                    disabled={salvando}
+                  >
+                    Próximo
+                  </Button>
                 </div>
               </>
             ) : (
@@ -1613,22 +1613,41 @@ function CadastrarPedido() {
                   </p>
                 )}
 
-                <div className={styles.footerActions}>
-                  <Button type="button" estilo="cinza" onClick={() => setEtapa(1)}>
+                <div className={styles.cardActionsLeft}>
+                  <Button
+                    type="button"
+                    estilo="editar"
+                    onClick={() => setEtapa(1)}
+                    disabled={salvando}
+                  >
                     Anterior
                   </Button>
-                  <div className={styles.footerRight}>
-                    <Button type="button" estilo="cinza" onClick={() => voltarComFallback(navigate, "/pedidos")}>
-                      Cancelar
-                    </Button>
-                    <Button type="submit" disabled={bloqueado || carregandoItens || salvando || itensPedido.length === 0}>
-                      {salvando ? "Salvando..." : textoSubmit}
-                    </Button>
-                  </div>
                 </div>
               </>
             )}
           </section>
+          <footer className={styles.footerActions}>
+            <Button
+              type="button"
+              estilo="editar"
+              onClick={() => voltarComFallback(navigate, "/pedidos")}
+              disabled={salvando}
+            >
+              Cancelar
+            </Button>
+
+            <Button
+              type="submit"
+              disabled={
+                bloqueado ||
+                carregandoItens ||
+                salvando ||
+                itensPedido.length === 0
+              }
+            >
+              {salvando ? "Salvando..." : textoSubmit}
+            </Button>
+          </footer>
         </form>
       </main>
     </div>
