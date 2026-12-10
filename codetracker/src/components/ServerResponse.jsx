@@ -1,7 +1,7 @@
 import PropTypes from "prop-types";
 import styles from "./ServerResponse.module.css";
 
-function ServerResponse({ type, title, message, onRetry }) {
+function ServerResponse({ type, title, message, onRetry, variant = "card" }) {
   // Define o ícone e a classe de estilo com base no tipo de resposta
   const getStatusConfig = () => {
     switch (type) {
@@ -27,8 +27,13 @@ function ServerResponse({ type, title, message, onRetry }) {
   const { icon, statusClass } = getStatusConfig();
 
   return (
-    <div className={styles.wrapper}>
-      <div className={`${styles.card} ${statusClass}`}>
+    <div
+      className={`${styles.wrapper} ${variant === "inline" ? styles.inlineWrapper : ""}`}
+      role={type === "error" ? "alert" : undefined}
+    >
+      <div
+        className={`${styles.card} ${statusClass} ${variant === "inline" ? styles.inlineCard : ""}`}
+      >
         {type === "loading" ? (
           <div className={styles.spinnerContainer}>
             <div className={styles.spinner}></div>
@@ -58,6 +63,7 @@ ServerResponse.propTypes = {
   title: PropTypes.string,
   message: PropTypes.string,
   onRetry: PropTypes.func,
+  variant: PropTypes.oneOf(["card", "inline"]),
 };
 
 export default ServerResponse;

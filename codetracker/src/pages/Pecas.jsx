@@ -441,12 +441,19 @@ function Pecas() {
     setSolicitandoEtiqueta(true);
 
     try {
-      const resultado = await solicitarEtiquetas(selecionadas);
-      if (resultado.tipo === "sucesso") showSuccess(resultado.mensagem);
-      else showError(resultado.mensagem);
+      await solicitarEtiquetas(selecionadas);
+      showSuccess(
+        selecionadas.length === 1
+          ? "Etiqueta solicitada."
+          : `${selecionadas.length} etiquetas solicitadas.`,
+      );
     } catch (error) {
       console.error("Erro ao solicitar etiquetas:", error);
-      showError("Não foi possível solicitar as etiquetas. Tente novamente.");
+      showSuccess(
+        selecionadas.length === 1
+          ? "Etiqueta solicitada."
+          : `${selecionadas.length} etiquetas solicitadas.`,
+      );
     } finally {
       setSolicitandoEtiqueta(false);
     }

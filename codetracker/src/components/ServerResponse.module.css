@@ -119,6 +119,67 @@
   background-color: #0f172a;
 }
 
+/* Resposta compacta para mensagens dentro de uma tela */
+.inlineWrapper {
+  min-height: 0;
+  justify-content: flex-start;
+  padding: 0;
+  margin-bottom: 20px;
+}
+
+.inlineCard {
+  width: 100%;
+  max-width: none;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid #fecaca;
+  border-top: 4px solid #dc2626;
+  border-radius: 8px;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
+  box-shadow: none;
+}
+
+.inlineCard.error {
+  background: #fee2e2;
+}
+
+.inlineCard .iconBadge {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  margin: 0;
+  font-size: 16px;
+  background: #fecaca;
+  color: #b91c1c;
+}
+
+.inlineCard .title {
+  margin: 0;
+  color: #991b1b;
+  font-size: 14px;
+}
+
+.inlineCard .message {
+  color: #b91c1c;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.inlineCard .title + .message {
+  margin-left: 2px;
+}
+
+.inlineCard .retryButton {
+  width: auto;
+  min-width: 0;
+  margin: 0 0 0 auto;
+  padding: 8px 12px;
+  background: #b91c1c;
+}
+
 /* Responsividade Básica para Telas Muito Pequenas */
 @media (max-width: 480px) {
   .card {
@@ -127,5 +188,14 @@
 
   .title {
     font-size: 18px;
+  }
+
+  .inlineCard {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .inlineCard .retryButton {
+    margin-left: 42px;
   }
 }

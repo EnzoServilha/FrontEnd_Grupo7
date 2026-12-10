@@ -171,6 +171,7 @@ function VerMaisPeriodo() {
                         type="error"
                         title="Falha ao carregar"
                         message={erro}
+                        variant="inline"
                     />
                 )}
 

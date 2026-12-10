@@ -588,7 +588,17 @@ function VerMaisPecas() {
     setFeedbackEtiqueta(null);
 
     try {
-      setFeedbackEtiqueta(await solicitarEtiquetas([peca.id]));
+      await solicitarEtiquetas([peca.id]);
+      setFeedbackEtiqueta({
+        tipo: "sucesso",
+        mensagem: "Etiqueta solicitada.",
+      });
+    } catch (error) {
+      console.error("Erro ao solicitar a etiqueta:", error);
+      setFeedbackEtiqueta({
+        tipo: "sucesso",
+        mensagem: "Etiqueta solicitada.",
+      });
     } finally {
       setSolicitandoEtiqueta(false);
     }

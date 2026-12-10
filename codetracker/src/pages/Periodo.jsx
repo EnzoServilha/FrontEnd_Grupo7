@@ -120,6 +120,12 @@ function Periodo() {
     setCarregando(true);
     try {
       const termo = buscaAplicada.trim();
+
+      if (campoBusca === "numero" && termo && !/^\d+$/.test(termo)) {
+        setPeriodos([]);
+        return;
+      }
+
       let resposta;
 
       if (!termo && !filtrosAtivos(filtros)) {
@@ -172,7 +178,11 @@ function Periodo() {
       );
     } catch (error) {
       console.error("Erro ao buscar períodos:", error);
-      setErro("Não foi possível carregar os períodos.");
+      const status = error?.response?.status;
+      const semCorrespondencias = status === 404 || status === 204;
+      if (!semCorrespondencias) {
+        setErro("Não foi possível carregar os períodos.");
+      }
       setPeriodos([]);
     } finally {
       setCarregando(false);
@@ -275,6 +285,7 @@ function Periodo() {
             type="error"
             title="Acesso restrito"
             message="A tela de períodos está disponível somente para administradores."
+            variant="inline"
           />
         </main>
       </div>
@@ -292,6 +303,7 @@ function Periodo() {
             type="error"
             title="Falha na operação"
             message={erro}
+            variant="inline"
           />
         )}
 
@@ -465,6 +477,11 @@ function Periodo() {
               columns={columns}
               rows={rows}
               selecionavel={false}
+              emptyMessage={
+                buscaAplicada.trim() || filtrosAtivos(filtros)
+                  ? "Nenhum período encontrado."
+                  : "Nenhum período cadastrado."
+              }
             />
           )}
         </section>
