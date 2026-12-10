@@ -241,3 +241,26 @@
     text-align: center;
     color: #94a3b8;
 }
+
+/* Coluna de checkboxes fixa à esquerda. */
+.custom-table th.selectionColumn,
+.custom-table td.selectionColumn {
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  width: 48px;
+  min-width: 48px;
+  padding-inline: 12px;
+  text-align: center;
+  box-shadow: 1px 0 0 #e2e8f0;
+}
+
+.custom-table td.selectionColumn {
+  z-index: 2;
+}
+
+/* Encontro do cabeçalho fixo com a coluna fixa. */
+.custom-table th.selectionColumn {
+  top: 0;
+  z-index: 11;
+}
