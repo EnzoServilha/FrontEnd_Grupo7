@@ -1,5 +1,17 @@
 # React + Vite
 
+## API no desenvolvimento e na infraestrutura
+
+O cliente compartilhado em `src/provider/api.jsx` usa `http://localhost:8080`
+durante `npm run dev`. No build de producao, login, logout e demais chamadas
+desse cliente usam `/api` na mesma origem do site. O Nginx do container
+encaminha esse prefixo para `backend:8080`, removendo `/api/` do caminho.
+
+Apos alterar o frontend, reconstrua e publique a imagem Docker e atualize o
+servico em execucao; alterar somente o template de infraestrutura nao atualiza
+o JavaScript ja publicado. No navegador, confirme que o login chama
+`/api/usuarios/login` no dominio do site, nunca `localhost:8080`.
+
 ## Testes do filtro da dashboard
 
 - Cálculo e validação do intervalo: `node --test src/provider/dashboard.test.mjs` nesta pasta.

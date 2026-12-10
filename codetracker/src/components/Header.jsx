@@ -3,13 +3,10 @@ import { useLocation, useNavigate } from "react-router-dom";
 import styles from "./Header.module.css";
 import HelpButton from "../helpfeat/HelpButton";
 import { lerUsuarioSessao, limparUsuarioSessao } from "../utils/auth";
+import { api } from "../provider/api";
 
 // Rota da tela de login (ajuste se a sua for outra)
 const ROTA_LOGIN = "/";
-
-// URL do endpoint de logout no back (ajuste para a sua). Se ainda não existir,
-// o componente funciona do mesmo jeito, só não consegue apagar cookie HttpOnly.
-const URL_LOGOUT = "http://localhost:8080/usuarios/logout";
 
 // Nome(s) do cookie que guarda o token (ajuste para o nome real)
 const COOKIES_DA_SESSAO = ["authToken", "token", "jwt"];
@@ -46,10 +43,7 @@ function Header() {
   const handleLogout = async () => {
     try {
       // Pede ao back para expirar o cookie (essencial se for HttpOnly)
-      await fetch(URL_LOGOUT, {
-        method: "POST",
-        credentials: "include",
-      });
+      await api.post("/usuarios/logout");
     } catch {
       // Sem endpoint ou sem rede: segue limpando o que for possível no front
     } finally {
